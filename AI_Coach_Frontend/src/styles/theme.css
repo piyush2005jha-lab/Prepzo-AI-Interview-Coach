@@ -1,0 +1,522 @@
+/* =========================================================
+   PREPZO — APPLICATION-WIDE THEME & ACCENT SYSTEM
+   Centralizes Dark/Light Themes and Gold/Green/Blue/Purple/Red Accents
+========================================================= */
+
+/* ACCENT COLOR OVERRIDES */
+[data-accent="gold"] {
+  --accent-color: #c9a24b;
+  --accent-hover: #d8b25c;
+  --accent-soft: rgba(201, 162, 75, 0.12);
+  --accent-border: rgba(201, 162, 75, 0.35);
+  --accent-contrast: #121213;
+}
+
+[data-accent="green"] {
+  --accent-color: #72b95b;
+  --accent-hover: #83c96c;
+  --accent-soft: rgba(114, 185, 91, 0.14);
+  --accent-border: rgba(114, 185, 91, 0.38);
+  --accent-contrast: #10190e;
+}
+
+[data-accent="blue"] {
+  --accent-color: #4c91df;
+  --accent-hover: #60a2ec;
+  --accent-soft: rgba(76, 145, 223, 0.14);
+  --accent-border: rgba(76, 145, 223, 0.38);
+  --accent-contrast: #0d1624;
+}
+
+[data-accent="purple"] {
+  --accent-color: #9258d8;
+  --accent-hover: #a36fe6;
+  --accent-soft: rgba(146, 88, 216, 0.14);
+  --accent-border: rgba(146, 88, 216, 0.38);
+  --accent-contrast: #180f26;
+}
+
+[data-accent="red"] {
+  --accent-color: #e45a52;
+  --accent-hover: #ee6f67;
+  --accent-soft: rgba(228, 90, 82, 0.14);
+  --accent-border: rgba(228, 90, 82, 0.38);
+  --accent-contrast: #240f0d;
+}
+
+/* DYNAMIC ACCENT APPLIED TO SHARED UI ELEMENTS */
+:root {
+  --primary: var(--accent-color);
+  --primary-light: var(--accent-hover);
+  --primary-dark: var(--accent-border);
+  --brass: var(--accent-color);
+  --brass-dim: var(--accent-border);
+  --brass-tint: var(--accent-soft);
+}
+
+.gold,
+.gold-text,
+.brand .mark,
+.profile .plan,
+.resources-streak strong,
+.settings-streak strong,
+.resources-bell,
+.settings-bell,
+.pro-badge,
+.rd-badge,
+.rd-section-label,
+.rd-revision-box h4,
+.resource-type,
+.security-status.gold {
+  color: var(--accent-color) !important;
+}
+
+.brand .mark,
+.pro-badge,
+.outline-button,
+.sidebar-foot button,
+.rd-badge,
+.select-button,
+.arrow-button {
+  border-color: var(--accent-border) !important;
+}
+
+.outline-button:hover,
+.sidebar-foot button:hover,
+.rd-action-btn.gold,
+.rd-mode-tab.active,
+.gold-button {
+  background: var(--accent-color) !important;
+  border-color: var(--accent-color) !important;
+  color: var(--accent-contrast) !important;
+}
+
+.settings-menu-items button.active,
+.rd-action-btn.active,
+.theme-options button.selected {
+  border-left-color: var(--accent-color) !important;
+  border-color: var(--accent-color) !important;
+  color: var(--accent-color) !important;
+  background: var(--accent-soft) !important;
+}
+
+.nav-item.active {
+  border-bottom-color: var(--accent-color) !important;
+}
+
+.nav-item.active .ic {
+  color: var(--accent-color) !important;
+}
+
+.ring-progress,
+.rd-progress-fill {
+  stroke: var(--accent-color) !important;
+  background: var(--accent-color) !important;
+}
+
+.toggle.on {
+  background: var(--accent-color) !important;
+}
+
+.accent-options button.active {
+  outline-color: var(--accent-color) !important;
+}
+
+/* =========================================================
+   LIGHT THEME GLOBAL OVERRIDES
+========================================================= */
+
+[data-theme="light"] body {
+  background: #f7f6f2 !important;
+  color: #171614 !important;
+}
+
+/* SIDEBAR IN LIGHT MODE */
+[data-theme="light"] .sidebar,
+[data-theme="light"] .mock-history-sidebar,
+[data-theme="light"] .achievements-sidebar {
+  background: #f3efe7 !important;
+  border-right-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+[data-theme="light"] .brand h1,
+[data-theme="light"] .profile .name,
+[data-theme="light"] .sidebar-profile h3,
+[data-theme="light"] .sidebar-user-info strong {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .nav-item {
+  color: #58534b !important;
+}
+
+[data-theme="light"] .nav-item:hover,
+[data-theme="light"] .nav-item.active {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .sidebar-user {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+[data-theme="light"] .sidebar-user-avatar {
+  background: #e2ddd3 !important;
+  color: #171614 !important;
+}
+
+/* SETTINGS IN LIGHT MODE */
+[data-theme="light"] .settings-page,
+[data-theme="light"] .settings-main {
+  background: #f7f6f2 !important;
+}
+
+[data-theme="light"] .settings-topbar {
+  border-bottom-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+[data-theme="light"] .settings-header h1,
+[data-theme="light"] .profile-info h2,
+[data-theme="light"] .settings-card-heading h2 {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .settings-header p,
+[data-theme="light"] .profile-info p,
+[data-theme="light"] .settings-card-heading p,
+[data-theme="light"] .notification-row p,
+[data-theme="light"] .security-row p {
+  color: #6a665e !important;
+}
+
+[data-theme="light"] .settings-menu,
+[data-theme="light"] .settings-card {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  color: #171614 !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04) !important;
+}
+
+[data-theme="light"] .settings-menu-items button {
+  color: #555149 !important;
+}
+
+[data-theme="light"] .settings-menu-items button:hover {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .profile-avatar {
+  background: #e6e1d7 !important;
+  color: #171614 !important;
+}
+
+[data-theme="light"] .setting-group label,
+[data-theme="light"] .frequency-row > span,
+[data-theme="light"] .preference-row > span,
+[data-theme="light"] .notification-row strong,
+[data-theme="light"] .security-row strong {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .theme-options button {
+  background: #fbfaf8 !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  color: #555149 !important;
+}
+
+[data-theme="light"] .radio-dot {
+  border-color: #aaa59c !important;
+}
+
+[data-theme="light"] .preference-row select,
+[data-theme="light"] .select-button,
+[data-theme="light"] .rd-input,
+[data-theme="light"] .rd-textarea {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.15) !important;
+  color: #171614 !important;
+}
+
+[data-theme="light"] .toggle {
+  background: #dad5ca !important;
+}
+
+[data-theme="light"] .notification-row,
+[data-theme="light"] .preference-row,
+[data-theme="light"] .security-row {
+  border-bottom-color: rgba(0, 0, 0, 0.06) !important;
+}
+
+/* RESOURCES IN LIGHT MODE */
+[data-theme="light"] .resources-page,
+[data-theme="light"] .resources-main {
+  background: #f7f6f2 !important;
+}
+
+[data-theme="light"] .resources-topbar {
+  border-bottom-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+[data-theme="light"] .resources-header h1,
+[data-theme="light"] .featured-content h2,
+[data-theme="light"] .resources-library-header h2,
+[data-theme="light"] .progress-ring strong {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .resources-search {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+}
+
+[data-theme="light"] .resources-search input {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .featured-resource {
+  background: linear-gradient(100deg, var(--accent-soft), #ffffff) !important;
+  border-color: var(--accent-border) !important;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.04) !important;
+}
+
+[data-theme="light"] .ring-background {
+  stroke: #e0dbce !important;
+}
+
+[data-theme="light"] .resource-card {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  box-shadow: 0 4px 14px rgba(0, 0, 0, 0.03) !important;
+}
+
+[data-theme="light"] .resource-card-content h3 {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .resource-card-content p,
+[data-theme="light"] .resources-header p,
+[data-theme="light"] .featured-content p {
+  color: #5f5a52 !important;
+}
+
+/* RESOURCE DETAIL IN LIGHT MODE */
+[data-theme="light"] .rd-hero {
+  background: linear-gradient(105deg, var(--accent-soft), #ffffff) !important;
+  border-color: var(--accent-border) !important;
+}
+
+[data-theme="light"] .rd-hero-left h1,
+[data-theme="light"] .rd-chapter-header-top h2,
+[data-theme="light"] .rd-topic-card-header h3,
+[data-theme="light"] .rd-hero-right strong {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .rd-hero-right,
+[data-theme="light"] .rd-chapter-sidebar,
+[data-theme="light"] .rd-chapter-header-card,
+[data-theme="light"] .rd-topic-card,
+[data-theme="light"] .rd-quiz-card {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+[data-theme="light"] .rd-chapter-item {
+  background: #faf8f5 !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  color: #555149 !important;
+}
+
+[data-theme="light"] .rd-chapter-item.active {
+  background: var(--accent-soft) !important;
+  border-color: var(--accent-color) !important;
+  color: #171614 !important;
+}
+
+[data-theme="light"] .rd-section-text,
+[data-theme="light"] .rd-chapter-summary {
+  color: #49453e !important;
+}
+
+[data-theme="light"] .rd-code-container {
+  background: #f4efe7 !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+[data-theme="light"] .rd-code-pre {
+  color: #181715 !important;
+}
+
+[data-theme="light"] .rd-complexity-box,
+[data-theme="light"] .rd-qa-item,
+[data-theme="light"] .rd-practice-link {
+  background: #faf8f5 !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+  color: #171614 !important;
+}
+
+[data-theme="light"] .rd-complexity-box strong,
+[data-theme="light"] .rd-qa-q {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .rd-qa-a {
+  color: #555149 !important;
+}
+
+[data-theme="light"] .rd-quiz-q-box {
+  background: #faf8f5 !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+[data-theme="light"] .rd-quiz-opt {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  color: #171614 !important;
+}
+
+[data-theme="light"] .rd-back-btn,
+[data-theme="light"] .rd-action-btn,
+[data-theme="light"] .rd-mode-tab {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.12) !important;
+  color: #555149 !important;
+}
+
+[data-theme="light"] .rd-action-btn:hover,
+[data-theme="light"] .rd-mode-tab:hover {
+  color: #171614 !important;
+  border-color: var(--accent-color) !important;
+}
+
+/* DASHBOARD IN LIGHT MODE */
+[data-theme="light"] .dashboard-shell,
+[data-theme="light"] .dashboard-layout {
+  background: #f7f6f2 !important;
+}
+
+[data-theme="light"] .signature-row,
+[data-theme="light"] .grid-main {
+  background: rgba(0, 0, 0, 0.08) !important;
+  border-color: rgba(0, 0, 0, 0.08) !important;
+}
+
+[data-theme="light"] .panel {
+  background: #ffffff !important;
+  color: #171614 !important;
+}
+
+[data-theme="light"] .panel-header h2,
+[data-theme="light"] .panel-title h3,
+[data-theme="light"] .metric-value,
+[data-theme="light"] .stat-value {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .panel-header p,
+[data-theme="light"] .subtext,
+[data-theme="light"] .stat-label {
+  color: #6a665e !important;
+}
+
+/* MOCK HISTORY & REPORT IN LIGHT MODE */
+[data-theme="light"] .mock-history-shell,
+[data-theme="light"] .mock-history-main,
+[data-theme="light"] .mock-report-main {
+  background: #f7f6f2 !important;
+}
+
+[data-theme="light"] .history-title-block h1,
+[data-theme="light"] .history-stats-box strong,
+[data-theme="light"] .report-card h2,
+[data-theme="light"] .report-card h3 {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .history-table,
+[data-theme="light"] .history-stats-box,
+[data-theme="light"] .report-card {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+[data-theme="light"] .history-table th {
+  background: #f7f4ed !important;
+  color: #555149 !important;
+}
+
+[data-theme="light"] .history-table td {
+  color: #171614 !important;
+}
+
+/* AI INSIGHTS & ACHIEVEMENTS IN LIGHT MODE */
+[data-theme="light"] .ai-insights-shell,
+[data-theme="light"] .ai-insights-main,
+[data-theme="light"] .achievements-shell,
+[data-theme="light"] .achievements-main {
+  background: #f7f6f2 !important;
+}
+
+[data-theme="light"] .ai-title-block h1,
+[data-theme="light"] .page-header h1,
+[data-theme="light"] .achievement-card h3 {
+  color: #171614 !important;
+}
+
+[data-theme="light"] .ai-card,
+[data-theme="light"] .achievement-card,
+[data-theme="light"] .achievements-hero {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+}
+
+/* INTERVIEW ROOM IN LIGHT MODE */
+[data-theme="light"] .interview-shell,
+[data-theme="light"] .iv-main {
+  background: #f7f6f2 !important;
+}
+
+[data-theme="light"] .question-card,
+[data-theme="light"] .answer-panel,
+[data-theme="light"] .iv-panel,
+[data-theme="light"] .copilot-panel {
+  background: #ffffff !important;
+  border-color: rgba(0, 0, 0, 0.1) !important;
+  color: #171614 !important;
+}
+
+[data-theme="light"] .question-card h2,
+[data-theme="light"] .iv-header-title {
+  color: #171614 !important;
+}
+
+/* SMOOTH TRANSITION */
+body,
+.sidebar,
+.settings-page,
+.settings-main,
+.settings-card,
+.resources-page,
+.resources-main,
+.resource-card,
+.dashboard-shell,
+.dashboard-layout,
+.mock-history-shell,
+.mock-history-main,
+.ai-insights-shell,
+.ai-insights-main,
+.achievements-shell,
+.achievements-main,
+.interview-shell,
+.iv-panel {
+  transition: background-color 0.22s ease, border-color 0.22s ease, color 0.15s ease;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    transition: none !important;
+    animation-duration: 0.01ms !important;
+  }
+}

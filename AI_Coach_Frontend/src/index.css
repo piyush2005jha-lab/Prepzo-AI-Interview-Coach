@@ -1,0 +1,781 @@
+/* ===========================
+   GOOGLE FONTS
+=========================== */
+
+@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap");
+@import "./styles/variables.css";
+@import "./styles/theme.css";
+
+
+/* ===========================
+   CSS VARIABLES
+=========================== */
+
+:root {
+  /* Main Theme */
+  --bg: #111111;
+  --bg-soft: #141414;
+  --sidebar: #121212;
+
+  /* Surfaces */
+  --surface: #151515;
+  --surface-2: #191918;
+  --surface-hover: #1b1a18;
+
+  /* Prepzo Gold */
+  --primary: #c79a3b;
+  --primary-light: #d8ad4d;
+  --primary-dark: #8f6b28;
+
+  /* Status */
+  --success: #8ca783;
+  --warning: #d49a43;
+  --danger: #c87555;
+
+  /* Text */
+  --text: #f1eee7;
+  --text-secondary: #aaa59b;
+  --text-muted: #77736b;
+  --text-dark: #5e5a53;
+
+  /* Borders */
+  --border: #302b20;
+  --border-soft: #252421;
+  --border-light: #3b3427;
+
+  /* Shadows */
+  --shadow:
+    0 20px 60px rgba(0, 0, 0, 0.35);
+
+  /* Radius */
+  --radius: 2px;
+  --radius-lg: 4px;
+
+  /* Animation */
+  --transition: 0.2s ease;
+}
+
+
+/* ===========================
+   RESET
+=========================== */
+
+*,
+*::before,
+*::after {
+  margin: 0;
+  padding: 0;
+  box-sizing: border-box;
+}
+
+
+/* ===========================
+   HTML
+=========================== */
+
+html {
+  scroll-behavior: smooth;
+}
+
+
+/* ===========================
+   BODY
+=========================== */
+
+body {
+  font-family: "Inter", sans-serif;
+
+  background: var(--bg);
+
+  color: var(--text);
+
+  min-height: 100vh;
+
+  overflow-x: hidden;
+
+  -webkit-font-smoothing: antialiased;
+
+  -moz-osx-font-smoothing: grayscale;
+}
+
+
+/* ===========================
+   ROOT
+=========================== */
+
+#root {
+  min-height: 100vh;
+}
+
+
+/* ===========================
+   LINKS
+=========================== */
+
+a {
+  color: inherit;
+  text-decoration: none;
+}
+
+
+/* ===========================
+   BUTTON
+=========================== */
+
+button {
+  border: none;
+  outline: none;
+
+  background: none;
+
+  cursor: pointer;
+
+  font-family: inherit;
+
+  color: inherit;
+}
+
+
+/* ===========================
+   INPUTS
+=========================== */
+
+input,
+textarea,
+select {
+  font-family: inherit;
+
+  border: none;
+
+  outline: none;
+
+  background: transparent;
+
+  color: inherit;
+}
+
+input::placeholder,
+textarea::placeholder {
+  color: rgba(255, 255, 255, 0.4);
+}
+
+
+/* ===========================
+   SELECT
+=========================== */
+
+select {
+  cursor: pointer;
+}
+
+select option {
+  background: #171717;
+  color: #f1eee7;
+}
+
+
+/* ===========================
+   IMAGES
+=========================== */
+
+img {
+  max-width: 100%;
+
+  display: block;
+}
+
+
+/* ===========================
+   HEADINGS
+=========================== */
+
+h1,
+h2,
+h3 {
+  font-family: "Playfair Display", serif;
+
+  font-weight: 500;
+}
+
+
+/* ===========================
+   MONOSPACE LABELS
+=========================== */
+
+.mono,
+.label,
+.section-label {
+  font-family: "DM Mono", monospace;
+}
+
+
+/* ===========================
+   SCROLLBAR
+=========================== */
+
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: #111111;
+}
+
+::-webkit-scrollbar-thumb {
+  background: #4d4026;
+
+  border-radius: 0;
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--primary-dark);
+}
+
+
+/* ===========================
+   TEXT SELECTION
+=========================== */
+
+::selection {
+  background: rgba(199, 154, 59, 0.3);
+
+  color: #ffffff;
+}
+
+
+/* ===========================
+   GLOBAL GOLD UTILITY
+=========================== */
+
+.gold {
+  color: var(--primary);
+}
+
+.gold-bg {
+  background: var(--primary);
+  color: #15120c;
+}
+
+.gold-border {
+  border-color: var(--primary);
+}
+
+
+/* ===========================
+   COMMON PAGE CONTAINER
+=========================== */
+
+.page-container {
+  width: 100%;
+
+  min-height: 100vh;
+
+  background: var(--bg);
+}
+
+
+/* ===========================
+   COMMON CARD
+=========================== */
+
+.card {
+  background: var(--surface);
+
+  border: 1px solid var(--border);
+
+  border-radius: var(--radius-lg);
+}
+
+
+/* ===========================
+   COMMON GOLD BUTTON
+=========================== */
+
+.gold-button {
+  min-height: 42px;
+
+  padding: 0 20px;
+
+  border: 1px solid var(--primary);
+
+  background: var(--primary);
+
+  color: #16130c;
+
+  font-size: 13px;
+
+  font-weight: 600;
+
+  transition: var(--transition);
+}
+
+.gold-button:hover {
+  background: var(--primary-light);
+
+  border-color: var(--primary-light);
+}
+
+
+/* ===========================
+   OUTLINE BUTTON
+=========================== */
+
+.outline-button {
+  min-height: 42px;
+
+  padding: 0 20px;
+
+  border: 1px solid var(--border-light);
+
+  background: transparent;
+
+  color: var(--text-secondary);
+
+  font-size: 13px;
+
+  transition: var(--transition);
+}
+
+.outline-button:hover {
+  border-color: var(--primary-dark);
+
+  color: var(--primary);
+}
+
+
+/* ===========================
+   DIVIDER
+=========================== */
+
+.divider {
+  width: 100%;
+
+  height: 1px;
+
+  background: var(--border-soft);
+}
+
+
+/* ===========================
+   GOLD DIVIDER
+=========================== */
+
+.gold-divider {
+  width: 100%;
+
+  height: 1px;
+
+  background: var(--primary-dark);
+}
+
+
+/* ===========================
+   FOCUS
+=========================== */
+
+button:focus-visible,
+input:focus-visible,
+select:focus-visible,
+textarea:focus-visible,
+a:focus-visible {
+  outline: 1px solid var(--primary);
+
+  outline-offset: 3px;
+}
+
+
+/* ===========================
+   ANIMATIONS
+=========================== */
+
+@keyframes fadeUp {
+  from {
+    opacity: 0;
+
+    transform: translateY(18px);
+  }
+
+  to {
+    opacity: 1;
+
+    transform: translateY(0);
+  }
+}
+
+
+@keyframes fadeIn {
+  from {
+    opacity: 0;
+  }
+
+  to {
+    opacity: 1;
+  }
+}
+
+
+@keyframes pulseGold {
+  0% {
+    opacity: 0.6;
+  }
+
+  50% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0.6;
+  }
+}
+
+
+/* ===========================
+   ANIMATION UTILITIES
+=========================== */
+
+.fade-up {
+  animation: fadeUp 0.45s ease both;
+}
+
+.fade-in {
+  animation: fadeIn 0.35s ease both;
+}
+
+
+/* ===========================
+   RESPONSIVE
+=========================== */
+
+@media (max-width: 900px) {
+  body {
+    overflow-x: hidden;
+  }
+}
+
+
+@media (max-width: 600px) {
+  .card {
+    border-radius: 2px;
+  }
+}
+
+
+/* ===========================
+   REDUCED MOTION
+=========================== */
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    scroll-behavior: auto !important;
+
+    animation-duration: 0.01ms !important;
+
+    animation-iteration-count: 1 !important;
+
+    transition-duration: 0.01ms !important;
+  }
+}
+/* =========================================================
+   PREPZO — GLOBAL TYPOGRAPHY SYSTEM
+   Keeps every page visually consistent
+========================================================= */
+
+:root {
+  --page-title-size: 32px;
+  --page-title-line: 1.15;
+
+  --page-subtitle-size: 13px;
+  --section-title-size: 20px;
+  --card-title-size: 18px;
+
+  --body-size: 13px;
+  --small-size: 11px;
+  --label-size: 10px;
+
+  --sidebar-size: 13px;
+  --sidebar-small-size: 10px;
+}
+
+
+/* =========================================================
+   COMMON PAGE TITLES
+========================================================= */
+
+.dashboard-shell .section-heading h2,
+.history-title-block h1,
+.ai-title-block h1,
+.page-header h1,
+.resources-header h1,
+.settings-header h1 {
+  font-family: "Playfair Display", serif;
+  font-size: var(--page-title-size) !important;
+  line-height: var(--page-title-line);
+  font-weight: 500;
+}
+
+
+/* =========================================================
+   PAGE SUBTITLES
+========================================================= */
+
+.dashboard-shell .section-heading p,
+.history-title-block p,
+.ai-title-block p,
+.page-header p,
+.resources-header p,
+.settings-header p {
+  font-family: "Inter", sans-serif;
+  font-size: var(--page-subtitle-size) !important;
+  line-height: 1.5;
+}
+
+
+/* =========================================================
+   SECTION HEADINGS
+========================================================= */
+
+.panel-title h3,
+.panel-header h2,
+.resources-library-header h2,
+.settings-card-heading h2 {
+  font-family: "Playfair Display", serif;
+  font-weight: 500;
+}
+
+
+/* =========================================================
+   COMMON BODY TEXT
+========================================================= */
+
+.dashboard-shell p,
+.mock-history-main p,
+.ai-insights-main p,
+.achievements-main p,
+.resources-main p,
+.settings-main p {
+  line-height: 1.5;
+}
+
+
+/* =========================================================
+   SIDEBAR TYPOGRAPHY
+========================================================= */
+
+.analytics-nav-item,
+.iv-nav-item,
+.mock-history-sidebar .nav-item,
+.sidebar-link {
+  font-family: "Inter", sans-serif;
+  font-size: var(--sidebar-size) !important;
+  line-height: 1.4;
+}
+
+
+/* Sidebar profile */
+.mock-history-sidebar .profile .name,
+.achievements-sidebar .sidebar-profile h3 {
+  font-family: "Playfair Display", serif;
+  font-size: 14px !important;
+  font-weight: 500;
+}
+
+
+/* Sidebar secondary text */
+.mock-history-sidebar .profile .role,
+.achievements-sidebar .sidebar-profile p {
+  font-family: "Inter", sans-serif;
+  font-size: var(--sidebar-small-size) !important;
+}
+
+
+/* Sidebar brand */
+.mock-history-sidebar .brand h1,
+.achievements-sidebar .sidebar-logo span {
+  font-family: "Playfair Display", serif;
+  font-size: 20px !important;
+  font-weight: 600;
+}
+
+
+/* =========================================================
+   ANALYTICS
+========================================================= */
+
+.analytics-nav-item {
+  font-size: 13px !important;
+}
+
+.panel-header h2 {
+  font-size: 20px !important;
+}
+
+.panel-header p {
+  font-size: 13px !important;
+}
+
+.copilot-title {
+  font-size: 10px !important;
+}
+
+.copilot-card h4 {
+  font-size: 14px !important;
+}
+
+.copilot-card p {
+  font-size: 13px !important;
+}
+
+
+/* =========================================================
+   INTERVIEW
+========================================================= */
+
+/* Keep the actual interview question large,
+   but make the surrounding UI consistent. */
+
+.iv-header-title {
+  font-family: "Playfair Display", serif;
+  font-size: 30px !important;
+  line-height: 1.15;
+}
+
+.iv-nav-item {
+  font-size: 13px !important;
+}
+
+
+/* =========================================================
+   ACHIEVEMENTS
+========================================================= */
+
+.page-header h1 {
+  font-size: 32px !important;
+}
+
+.section-title {
+  font-size: 11px !important;
+}
+
+.achievement-card h3 {
+  font-family: "Playfair Display", serif;
+  font-size: 18px !important;
+}
+
+.achievement-card p {
+  font-size: 13px !important;
+}
+
+.progress-subtitle {
+  font-size: 13px !important;
+}
+
+
+/* =========================================================
+   RESOURCES
+========================================================= */
+
+.resources-header h1 {
+  font-size: 32px !important;
+}
+
+.resources-library-header h2 {
+  font-size: 20px !important;
+}
+
+
+/* =========================================================
+   SETTINGS
+========================================================= */
+
+.settings-header h1 {
+  font-size: 32px !important;
+}
+
+.settings-card-heading h2 {
+  font-size: 18px !important;
+}
+
+
+/* =========================================================
+   MOCK HISTORY
+========================================================= */
+
+.history-title-block h1 {
+  font-size: 32px !important;
+}
+
+.history-search {
+  font-size: 13px !important;
+}
+
+.new-mock-button {
+  font-size: 13px !important;
+}
+
+
+/* =========================================================
+   AI INSIGHTS
+========================================================= */
+
+.ai-title-block h1 {
+  font-size: 32px !important;
+}
+
+
+/* =========================================================
+   GENERAL BUTTON TYPOGRAPHY
+========================================================= */
+
+button,
+a {
+  font-family: "Inter", sans-serif;
+}
+
+
+/* =========================================================
+   SMOOTH TEXT RENDERING
+========================================================= */
+
+body {
+  -webkit-font-smoothing: antialiased;
+  -moz-osx-font-smoothing: grayscale;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  letter-spacing: -0.01em;
+}
+/* Dashboard vertical scrolling */
+.dashboard-layout {
+  height: 100vh;
+  overflow-y: auto;
+  overflow-x: hidden;
+  box-sizing: border-box;
+
+  /* Firefox */
+  scrollbar-width: thin;
+  scrollbar-color: #4A3A20 #151515;
+}
+
+/* Chrome, Edge and Safari */
+.dashboard-layout::-webkit-scrollbar {
+  width: 7px;
+}
+
+.dashboard-layout::-webkit-scrollbar-track {
+  background: #151515;
+}
+
+.dashboard-layout::-webkit-scrollbar-thumb {
+  background: #4A3A20;
+  border-radius: 10px;
+}
+
+.dashboard-layout::-webkit-scrollbar-thumb:hover {
+  background: #4A3A20;
+}

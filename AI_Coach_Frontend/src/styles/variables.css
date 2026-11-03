@@ -1,0 +1,119 @@
+/* =========================================================
+   PREPZO — GLOBAL CSS THEME VARIABLES
+   Supports Dark, Light, and 5 Accent Colors (Gold, Green, Blue, Purple, Red)
+========================================================= */
+
+:root {
+  /* Default Accent: Gold */
+  --accent-color: #c9a24b;
+  --accent-hover: #d8b25c;
+  --accent-soft: rgba(201, 162, 75, 0.12);
+  --accent-border: rgba(201, 162, 75, 0.35);
+  --accent-contrast: #121213;
+
+  /* Legacy Brass variables mapped to Accent */
+  --brass: var(--accent-color);
+  --brass-dim: var(--accent-border);
+  --brass-tint: var(--accent-soft);
+
+  /* Default Dark Mode Surfaces */
+  --bg: #111112;
+  --bg-soft: #141415;
+  --panel: #131315;
+  --panel-hi: #17171a;
+  --surface: #121213;
+  --surface-2: #151516;
+  --surface-hover: #1a1a1c;
+  --sidebar-bg: #121213;
+  --card-bg: #121213;
+  --input-bg: #151516;
+  --input-border: var(--accent-border);
+
+  /* Lines & Borders */
+  --line: rgba(255, 255, 255, 0.08);
+  --line-strong: var(--accent-border);
+  --border: rgba(201, 162, 75, 0.13);
+  --border-soft: rgba(255, 255, 255, 0.05);
+
+  /* Typography */
+  --text-hi: #f3f1ea;
+  --text-mid: #a3a099;
+  --text-low: #67655e;
+  --text: #f0eee7;
+  --text-secondary: #aaa59b;
+  --text-muted: #77736c;
+}
+
+/* =========================================================
+   ACCENT COLOR VARIANTS
+========================================================= */
+
+[data-accent="gold"] {
+  --accent-color: #c9a24b;
+  --accent-hover: #d8b25c;
+  --accent-soft: rgba(201, 162, 75, 0.12);
+  --accent-border: rgba(201, 162, 75, 0.35);
+  --accent-contrast: #121213;
+}
+
+[data-accent="green"] {
+  --accent-color: #72b95b;
+  --accent-hover: #83c96c;
+  --accent-soft: rgba(114, 185, 91, 0.14);
+  --accent-border: rgba(114, 185, 91, 0.38);
+  --accent-contrast: #10190e;
+}
+
+[data-accent="blue"] {
+  --accent-color: #4c91df;
+  --accent-hover: #60a2ec;
+  --accent-soft: rgba(76, 145, 223, 0.14);
+  --accent-border: rgba(76, 145, 223, 0.38);
+  --accent-contrast: #0d1624;
+}
+
+[data-accent="purple"] {
+  --accent-color: #9258d8;
+  --accent-hover: #a36fe6;
+  --accent-soft: rgba(146, 88, 216, 0.14);
+  --accent-border: rgba(146, 88, 216, 0.38);
+  --accent-contrast: #180f26;
+}
+
+[data-accent="red"] {
+  --accent-color: #e45a52;
+  --accent-hover: #ee6f67;
+  --accent-soft: rgba(228, 90, 82, 0.14);
+  --accent-border: rgba(228, 90, 82, 0.38);
+  --accent-contrast: #240f0d;
+}
+
+/* =========================================================
+   LIGHT THEME DESIGN TOKENS
+========================================================= */
+
+[data-theme="light"] {
+  --bg: #f7f6f2;
+  --bg-soft: #edeae2;
+  --panel: #ffffff;
+  --panel-hi: #faf8f5;
+  --surface: #ffffff;
+  --surface-2: #f8f6f0;
+  --surface-hover: #f1ede3;
+  --sidebar-bg: #f4efe7;
+  --card-bg: #ffffff;
+  --input-bg: #ffffff;
+  --input-border: rgba(0, 0, 0, 0.18);
+
+  --line: rgba(0, 0, 0, 0.08);
+  --line-strong: var(--accent-border);
+  --border: rgba(0, 0, 0, 0.11);
+  --border-soft: rgba(0, 0, 0, 0.06);
+
+  --text-hi: #161513;
+  --text-mid: #4a4740;
+  --text-low: #7a756b;
+  --text: #161513;
+  --text-secondary: #48443e;
+  --text-muted: #736f66;
+}
