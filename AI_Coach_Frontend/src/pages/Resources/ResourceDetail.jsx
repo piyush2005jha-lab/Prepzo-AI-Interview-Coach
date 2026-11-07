@@ -1075,7 +1075,7 @@ export default function ResourceDetail() {
                           <button
                             type="button"
                             className="rd-action-btn gold"
-                            onClick={() => navigate("/interview")}
+                            onClick={() => navigate("/interview/setup")}
                           >
                             Practice Live in Mock Studio →
                           </button>

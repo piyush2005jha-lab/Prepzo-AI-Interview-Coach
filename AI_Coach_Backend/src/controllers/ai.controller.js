@@ -32,17 +32,118 @@ export const getProviders = async (req, res, next) => {
   try {
     const providers = getProviderConfigStatus();
 
-    // Default to the first configured provider, or openai
-    const firstConfigured = providers.find((p) => p.isConfigured);
-    const defaultProvider = firstConfigured ? firstConfigured.id : "openai";
+    // Default to Gemini if configured (free tier priority), or explicit DEFAULT_AI_PROVIDER
+    const forcedDefault = process.env.DEFAULT_AI_PROVIDER?.trim().toLowerCase();
+    const geminiConfigured = providers.find((p) => p.id === "gemini" && p.isConfigured);
+    
+    let defaultProvider = "gemini";
+    if (forcedDefault && providers.some((p) => p.id === forcedDefault)) {
+      defaultProvider = forcedDefault;
+    } else if (geminiConfigured) {
+      defaultProvider = "gemini";
+    } else {
+      const firstConfigured = providers.find((p) => p.isConfigured);
+      defaultProvider = firstConfigured ? firstConfigured.id : "gemini";
+    }
+
+    const defaultProviderObj = providers.find((p) => p.id === defaultProvider);
+    const defaultModel = defaultProviderObj?.defaultModel || "gemini-3-flash-preview";
 
     return res.status(200).json({
       success: true,
       providers,
       defaultProvider,
+      defaultModel,
     });
   } catch (error) {
     next(error);
+  }
+};
+
+// GET /api/ai/health
+export const getHealth = async (req, res, next) => {
+  try {
+    const providers = getProviderConfigStatus();
+    const forcedDefault = process.env.DEFAULT_AI_PROVIDER?.trim().toLowerCase();
+    const geminiConfigured = providers.find((p) => p.id === "gemini" && p.isConfigured);
+    const activeDefault = (forcedDefault && providers.some((p) => p.id === forcedDefault))
+      ? forcedDefault
+      : (geminiConfigured ? "gemini" : (providers.find((p) => p.isConfigured)?.id || "gemini"));
+
+    const activeProviderObj = providers.find((p) => p.id === activeDefault);
+
+    return res.status(200).json({
+      success: true,
+      status: "healthy",
+      defaultProvider: activeDefault,
+      defaultModel: activeProviderObj?.defaultModel || "gemini-3-flash-preview",
+      geminiConfigured: Boolean(geminiConfigured),
+      providers: providers.map((p) => ({
+        id: p.id,
+        name: p.name,
+        displayName: p.displayName,
+        isConfigured: p.isConfigured,
+      })),
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// POST /api/ai/test
+export const testProvider = async (req, res, next) => {
+  try {
+    let { provider, model } = req.body || {};
+    const providers = getProviderConfigStatus();
+
+    if (!provider || provider === "default") {
+      const geminiConfigured = providers.find((p) => p.id === "gemini" && p.isConfigured);
+      provider = geminiConfigured ? "gemini" : "openai";
+    }
+
+    const providerObj = providers.find((p) => p.id === provider);
+    if (!providerObj) {
+      return res.status(400).json({
+        success: false,
+        message: `Unknown provider "${provider}".`,
+      });
+    }
+
+    if (!providerObj.isConfigured) {
+      return res.status(400).json({
+        success: false,
+        isConfigured: false,
+        message: `${providerObj.displayName} is not configured on this server. Please set ${providerObj.envKey} in .env.`,
+      });
+    }
+
+    const modelToUse = model || providerObj.defaultModel;
+    const startTime = Date.now();
+
+    const result = await generateAIResponse({
+      providerId: provider,
+      modelId: modelToUse,
+      messages: [{ role: "user", content: "Ping test: respond with 'Prepzo AI is active.'" }],
+    });
+
+    const latencyMs = Date.now() - startTime;
+
+    return res.status(200).json({
+      success: true,
+      provider: result.provider,
+      model: result.model,
+      response: result.content,
+      latencyMs,
+      timestamp: new Date().toISOString(),
+    });
+  } catch (error) {
+    return res.status(error.statusCode || 500).json({
+      success: false,
+      message: error.message || "Failed to communicate with AI provider.",
+      isQuotaError: Boolean(error.isQuotaError),
+      isAuthError: Boolean(error.isAuthError),
+    });
   }
 };
 
@@ -63,20 +164,23 @@ export const chat = async (req, res, next) => {
       });
     }
 
-    const { provider, model, messages } = req.body;
+    let { provider, model, messages } = req.body;
 
-    if (!provider || typeof provider !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "Missing 'provider'. Choose 'openai', 'anthropic', or 'perplexity'.",
-      });
+    // Auto-resolve provider if missing or set to "default" / "auto"
+    if (!provider || typeof provider !== "string" || provider === "default" || provider === "auto") {
+      const providers = getProviderConfigStatus();
+      const forcedDefault = process.env.DEFAULT_AI_PROVIDER?.trim().toLowerCase();
+      const geminiConfigured = providers.find((p) => p.id === "gemini" && p.isConfigured);
+      provider = (forcedDefault && providers.some((p) => p.id === forcedDefault))
+        ? forcedDefault
+        : (geminiConfigured ? "gemini" : (providers.find((p) => p.isConfigured)?.id || "gemini"));
     }
 
-    if (!model || typeof model !== "string") {
-      return res.status(400).json({
-        success: false,
-        message: "Missing 'model'. Provide a supported model ID.",
-      });
+    // Auto-resolve model if missing or set to "default" / "auto"
+    if (!model || typeof model !== "string" || model === "default" || model === "auto") {
+      const providers = getProviderConfigStatus();
+      const pObj = providers.find((p) => p.id === provider);
+      model = pObj?.defaultModel || "gemini-3-flash-preview";
     }
 
     if (!Array.isArray(messages) || messages.length === 0) {
@@ -132,9 +236,17 @@ export const chat = async (req, res, next) => {
     });
   } catch (error) {
     const status = error.statusCode || 500;
+    const isQuotaError = Boolean(
+      error.isQuotaError ||
+      error.message?.includes("quota") ||
+      error.message?.includes("rate limit") ||
+      error.message?.includes("credit_balance_exhausted")
+    );
+
     return res.status(status).json({
       success: false,
       isNotConfigured: Boolean(error.isNotConfigured),
+      isQuotaError,
       providerId: error.providerId,
       message: error.message || "An unexpected error occurred while communicating with the AI service.",
     });

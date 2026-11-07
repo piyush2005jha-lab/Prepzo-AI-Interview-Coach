@@ -435,7 +435,7 @@ export default function AIInsights() {
                   onUpdateGoals={handleUpdateGoals}
                   onAskMentor={handleAskMentor}
                   onStartMock={(track, role) =>
-                    navigate("/interview", {
+                    navigate("/interview/setup", {
                       state: { track: track || "DSA", round: role || "Technical Round" },
                     })
                   }
@@ -450,7 +450,7 @@ export default function AIInsights() {
                   onSelectSkill={(skill) => setSelectedSkill(skill)}
                   onOpenEvidence={handleOpenEvidence}
                   onStartMock={(track, role) =>
-                    navigate("/interview", {
+                    navigate("/interview/setup", {
                       state: { track: track || "DSA", round: role || "Technical Round" },
                     })
                   }
@@ -466,7 +466,7 @@ export default function AIInsights() {
                   onRegeneratePlan={handleRegenerateActionPlan}
                   onOpenEvidence={handleOpenEvidence}
                   onStartMock={(track, role) =>
-                    navigate("/interview", {
+                    navigate("/interview/setup", {
                       state: { track: track || "DSA", round: role || "Technical Round" },
                     })
                   }

@@ -1,4 +1,6 @@
-import { Bot, Check, AlertCircle, ChevronDown, Sparkles } from "lucide-react";
+import { useState } from "react";
+import { Bot, Check, AlertCircle, ChevronDown, Sparkles, Activity, CheckCircle, XCircle, RefreshCw } from "lucide-react";
+import { apiRequest } from "../../services/api";
 
 export default function ProviderSelector({
   providers,
@@ -8,9 +10,50 @@ export default function ProviderSelector({
   onSelectModel,
   variant = "compact", // "compact" | "full"
 }) {
+  const [testing, setTesting] = useState(false);
+  const [testResult, setTestResult] = useState(null);
+
   const currentProvider = providers.find((p) => p.id === selectedProvider) || providers[0];
   const availableModels = currentProvider?.models || [];
   const currentModel = availableModels.find((m) => m.id === selectedModel) || availableModels[0];
+
+  const handleTestConnection = async () => {
+    try {
+      setTesting(true);
+      setTestResult(null);
+      const token = localStorage.getItem("token");
+      const res = await apiRequest("/ai/test", {
+        method: "POST",
+        token,
+        body: {
+          provider: selectedProvider,
+          model: selectedModel,
+        },
+      });
+
+      if (res?.success) {
+        setTestResult({
+          success: true,
+          provider: res.provider,
+          model: res.model,
+          latencyMs: res.latencyMs,
+          message: res.response || "Provider responsive and active.",
+        });
+      } else {
+        setTestResult({
+          success: false,
+          message: res?.message || "Failed to reach AI provider.",
+        });
+      }
+    } catch (err) {
+      setTestResult({
+        success: false,
+        message: err.message || "Connection test failed.",
+      });
+    } finally {
+      setTesting(false);
+    }
+  };
 
   if (variant === "compact") {
     return (
@@ -140,6 +183,78 @@ export default function ProviderSelector({
               </div>
             );
           })}
+        </div>
+      </div>
+
+      <div className="ai-settings-section">
+        <label className="ai-settings-label">Live Connection Diagnostics</label>
+        <p className="ai-settings-desc">
+          Send a lightweight ping to verify that <strong>{currentProvider?.displayName}</strong> ({currentModel?.name}) is online and accepting requests.
+        </p>
+
+        <div style={{ marginTop: "10px" }}>
+          <button
+            type="button"
+            className="ai-test-btn"
+            onClick={handleTestConnection}
+            disabled={testing || !currentProvider?.isConfigured}
+            style={{
+              display: "inline-flex",
+              alignItems: "center",
+              gap: "8px",
+              padding: "8px 14px",
+              borderRadius: "8px",
+              background: currentProvider?.isConfigured ? "rgba(234, 179, 8, 0.15)" : "rgba(255, 255, 255, 0.05)",
+              color: currentProvider?.isConfigured ? "#eab308" : "#888",
+              border: "1px solid rgba(234, 179, 8, 0.3)",
+              cursor: currentProvider?.isConfigured && !testing ? "pointer" : "not-allowed",
+              fontSize: "12px",
+              fontWeight: 600,
+            }}
+          >
+            {testing ? (
+              <>
+                <RefreshCw size={13} className="spin" />
+                <span>Testing Connection...</span>
+              </>
+            ) : (
+              <>
+                <Activity size={13} />
+                <span>Test Live Provider Connection</span>
+              </>
+            )}
+          </button>
+
+          {testResult && (
+            <div
+              style={{
+                marginTop: "10px",
+                padding: "10px 12px",
+                borderRadius: "8px",
+                fontSize: "12px",
+                lineHeight: "1.4",
+                background: testResult.success ? "rgba(34, 197, 94, 0.1)" : "rgba(239, 68, 68, 0.1)",
+                border: `1px solid ${testResult.success ? "rgba(34, 197, 94, 0.3)" : "rgba(239, 68, 68, 0.3)"}`,
+                color: testResult.success ? "#4ade80" : "#f87171",
+                display: "flex",
+                alignItems: "flex-start",
+                gap: "8px",
+              }}
+            >
+              {testResult.success ? <CheckCircle size={15} style={{ flexShrink: 0, marginTop: "2px" }} /> : <XCircle size={15} style={{ flexShrink: 0, marginTop: "2px" }} />}
+              <div>
+                <strong>{testResult.success ? "Connection Verified!" : "Connection Test Failed"}</strong>
+                {testResult.success ? (
+                  <div>
+                    Provider: <code>{testResult.provider}</code> | Model: <code>{testResult.model}</code> | Latency: <strong>{testResult.latencyMs}ms</strong>
+                    <div style={{ marginTop: "4px", color: "#ccc", fontStyle: "italic" }}>"{testResult.message}"</div>
+                  </div>
+                ) : (
+                  <div>{testResult.message}</div>
+                )}
+              </div>
+            </div>
+          )}
         </div>
       </div>
 

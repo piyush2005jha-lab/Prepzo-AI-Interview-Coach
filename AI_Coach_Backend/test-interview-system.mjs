@@ -73,6 +73,7 @@ const authMiddleware = (await import("./src/middleware/auth.middleware.js")).def
 console.log("\n[Group 1] AI provider definitions");
 
 assert(typeof SUPPORTED_PROVIDERS === "object", "SUPPORTED_PROVIDERS is exported");
+assert("gemini" in SUPPORTED_PROVIDERS, "gemini provider exists");
 assert("openai" in SUPPORTED_PROVIDERS, "openai provider exists");
 assert("anthropic" in SUPPORTED_PROVIDERS, "anthropic provider exists");
 assert("perplexity" in SUPPORTED_PROVIDERS, "perplexity provider exists");
@@ -90,7 +91,7 @@ console.log("\n[Group 2] Provider config status API");
 
 const providers = getProviderConfigStatus();
 assert(Array.isArray(providers), "getProviderConfigStatus returns an array");
-assert(providers.length === 3, "Returns exactly 3 providers");
+assert(providers.length === 4, "Returns exactly 4 providers (gemini, openai, anthropic, perplexity)");
 providers.forEach((p) => {
   assert(typeof p.isConfigured === "boolean", `${p.id}.isConfigured is boolean`);
   assert(Array.isArray(p.models), `${p.id}.models is array`);
@@ -115,6 +116,14 @@ const allOpenAIModels = SUPPORTED_PROVIDERS.openai.models.map((m) => m.id);
 for (const m of allOpenAIModels) {
   const r = validateProviderAndModel("openai", m);
   assert(r.valid === true, `openai/${m} is allowlisted`);
+}
+
+const geminiFlash = validateProviderAndModel("gemini", "gemini-3-flash-preview");
+assert(geminiFlash.valid === true, "gemini/gemini-3-flash-preview is valid");
+const allGeminiModels = SUPPORTED_PROVIDERS.gemini.models.map((m) => m.id);
+for (const m of allGeminiModels) {
+  const r = validateProviderAndModel("gemini", m);
+  assert(r.valid === true, `gemini/${m} is allowlisted`);
 }
 
 // ===========================================================================

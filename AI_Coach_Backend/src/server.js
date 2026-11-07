@@ -17,6 +17,7 @@ import aiInsightsRoutes from "./routes/aiInsights.routes.js";
 import achievementRoutes from "./routes/achievement.routes.js";
 import resourceRoutes from "./routes/resource.routes.js";
 import settingsRoutes from "./routes/settings.routes.js";
+import questionBankRoutes from "./routes/questionBank.routes.js";
 import errorMiddleware from "./middleware/error.middleware.js";
 
 dotenv.config();
@@ -94,6 +95,7 @@ app.use("/api/ai-insights", aiInsightsRoutes);
 app.use("/api/achievements", achievementRoutes);
 app.use("/api/resources", resourceRoutes);
 app.use("/api/settings", settingsRoutes);
+app.use("/api/questions", questionBankRoutes);
 
 // Return consistent JSON for unknown routes.
 app.use((req, res) => {

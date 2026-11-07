@@ -10,6 +10,7 @@ import AnswerPanel from "../../components/interview/AnswerPanel";
 import ProgressTimeline from "../../components/interview/ProgressTimeline";
 import CopilotPanel from "../../components/interview/CopilotPanel";
 import EvaluationModal from "../../components/interview/EvaluationModal";
+import InterviewSetupModal from "../../components/interview/InterviewSetupModal";
 
 import { useCameraVision } from "../../hooks/useCameraVision";
 import { useVoiceInterview } from "../../hooks/useVoiceInterview";
@@ -27,87 +28,15 @@ import "../../styles/interview/camera.css";
 import "../../styles/interview/copilot.css";
 import "../../styles/interview/timeline.css";
 
-const QUESTIONS = [
-  {
-    text: "Tell me about a time you had to debug a tricky production issue.",
-    hint: "Focus on your root cause analysis, telemetry, and how you verified the fix.",
-    concepts: ["Root Cause Analysis", "Telemetry & Logs", "Incident Mitigation"],
-    questionType: "behavioral",
-    difficulty: "Medium",
-    followups: [
-      "How did you verify the bug was actually resolved in production?",
-      "What automated tests or alerts did you add to prevent recurrence?",
-      "How did you communicate incident impact to business stakeholders?",
-    ],
-    hintPrefix: "Focus on your ",
-    hintBold: "observability and rollback strategy",
-    hintSuffix: " — interviewers check whether you prevented user impact before deep root-cause digging.",
-  },
-  {
-    text: "How would you design a rate limiter for a public API?",
-    hint: "Think about token bucket vs sliding window counter trade-offs in distributed setups.",
-    concepts: ["Token Bucket", "Sliding Window", "Distributed Redis", "Race Conditions"],
-    questionType: "system_design",
-    difficulty: "Medium",
-    followups: [
-      "How do you synchronize rate limit counters across multiple server nodes?",
-      "What HTTP status code and response headers do you return when throttled?",
-      "How would you handle sudden bursty traffic while protecting downstream DBs?",
-    ],
-    hintPrefix: "Consider discussing ",
-    hintBold: "Redis Lua scripts",
-    hintSuffix: " to guarantee atomic increment operations across distributed API gateways.",
-  },
-  {
-    text: "Design a URL shortening service like Bitly — walk me through your high-level architecture, and how you'd handle collision resistance at scale.",
-    hint: "Think about the trade-off between base62 encoding and a counter-based ID generator before deciding your hashing strategy.",
-    concepts: ["Base62 Encoding", "Distributed ID Generator", "Consistent Hashing", "DB Sharding"],
-    questionType: "system_design",
-    difficulty: "Hard",
-    followups: [
-      "How would you handle a hot key that suddenly goes viral?",
-      "What happens if two users request the same custom alias simultaneously?",
-      "How would you scale this to 10B redirects per day?",
-    ],
-    hintPrefix: "Consider mentioning ",
-    hintBold: "consistent hashing",
-    hintSuffix: " for your cache layer — interviewers probe for it right after collision handling.",
-  },
-  {
-    text: "How would you scale a chat application to support 1M concurrent users?",
-    hint: "Consider WebSocket connection pooling, pub/sub fan-out, and horizontal server clustering.",
-    concepts: ["WebSockets", "Pub/Sub Messaging", "Horizontal Scaling", "Connection State"],
-    questionType: "system_design",
-    difficulty: "Hard",
-    followups: [
-      "How do you manage connection state if a WebSocket node suddenly crashes?",
-      "How does Redis or Kafka guarantee message ordering across private chats?",
-      "What is your caching strategy for recent message history?",
-    ],
-    hintPrefix: "Highlight how a ",
-    hintBold: "distributed pub/sub broker (like Redis or Kafka)",
-    hintSuffix: " decouples connected client nodes from message routing logic.",
-  },
-  {
-    text: "Walk me through how you would design a multi-channel notification system.",
-    hint: "Think about push, email, and SMS channels, priority queues, and delivery guarantees.",
-    concepts: ["Priority Queueing", "Idempotency", "Rate Limiting", "Delivery Guarantees"],
-    questionType: "system_design",
-    difficulty: "Medium",
-    followups: [
-      "How do you ensure idempotency so users never receive duplicate SMS?",
-      "What exponential backoff strategy do you use for third-party push gateways?",
-      "How do you respect user opt-outs and regulatory quiet hours?",
-    ],
-    hintPrefix: "Be sure to emphasize ",
-    hintBold: "idempotency keys and event deduplication",
-    hintSuffix: " to prevent duplicate payment or critical alerts during retry storms.",
-  },
-];
-
 export default function Interview() {
   const navigate = useNavigate();
   const location = useLocation();
+
+  // Active Session and Question Bank State
+  const [activeSession, setActiveSession] = useState(null);
+  const [sessionQuestions, setSessionQuestions] = useState([]);
+  const [showSetupModal, setShowSetupModal] = useState(false);
+  const [loadingSession, setLoadingSession] = useState(true);
 
   const [currentIndex, setCurrentIndex] = useState(0);
   const [answers, setAnswers] = useState({});
@@ -120,7 +49,7 @@ export default function Interview() {
   const [showEvaluationModal, setShowEvaluationModal] = useState(false);
   const [copilotDialog, setCopilotDialog] = useState(null);
 
-  // Track the MongoDB interview record ID created when the session ends
+  // Track the MongoDB interview record ID
   const interviewIdRef = useRef(null);
 
   const startTimeRef = useRef(Date.now());
@@ -130,8 +59,73 @@ export default function Interview() {
   const cameraVision = useCameraVision();
   const voiceInterview = useVoiceInterview();
 
-  const totalQuestions = QUESTIONS.length;
-  const currentQuestion = QUESTIONS[currentIndex] ?? QUESTIONS[0];
+  // ---------------------------------------------------------------------------
+  // Load session from URL (?sessionId=...) or redirect to setup
+  // ---------------------------------------------------------------------------
+  useEffect(() => {
+    let isMounted = true;
+    const token = localStorage.getItem("token");
+    const searchParams = new URLSearchParams(location.search);
+    const sessionIdParam = searchParams.get("sessionId");
+
+    // If an active session was passed directly from setup
+    if (
+      location.state?.activeSession &&
+      Array.isArray(location.state.activeSession.questions) &&
+      location.state.activeSession.questions.length > 0
+    ) {
+      setActiveSession(location.state.activeSession);
+      setSessionQuestions(location.state.activeSession.questions);
+      interviewIdRef.current =
+        location.state.activeSession.id || location.state.activeSession.sessionId;
+      setShowSetupModal(false);
+      setLoadingSession(false);
+      return () => {
+        isMounted = false;
+      };
+    }
+
+    if (sessionIdParam && token) {
+      setLoadingSession(true);
+      apiRequest(`/interviews/${sessionIdParam}`, { token })
+        .then((res) => {
+          if (!isMounted) return;
+          if (
+            res?.success &&
+            res?.interview &&
+            Array.isArray(res.interview.questions) &&
+            res.interview.questions.length > 0
+          ) {
+            setActiveSession(res.interview);
+            setSessionQuestions(res.interview.questions);
+            interviewIdRef.current =
+              res.interview.id || res.interview.sessionId || sessionIdParam;
+            setShowSetupModal(false);
+          } else {
+            navigate("/interview/setup", { replace: true, state: location.state });
+          }
+        })
+        .catch(() => {
+          if (isMounted) {
+            navigate("/interview/setup", { replace: true, state: location.state });
+          }
+        })
+        .finally(() => {
+          if (isMounted) setLoadingSession(false);
+        });
+    } else {
+      // An active interview requires a valid session; redirect to setup otherwise
+      setLoadingSession(false);
+      navigate("/interview/setup", { replace: true, state: location.state });
+    }
+
+    return () => {
+      isMounted = false;
+    };
+  }, [location.search, location.state, navigate]);
+
+  const totalQuestions = sessionQuestions.length;
+  const currentQuestion = sessionQuestions[currentIndex] || {};
 
   // Synchronize current answer text with voice transcript
   useEffect(() => {
@@ -159,6 +153,23 @@ export default function Interview() {
     const mins = String(Math.floor(totalSec / 60)).padStart(2, "0");
     const secs = String(totalSec % 60).padStart(2, "0");
     return `${mins}:${secs}`;
+  };
+
+  // Called when 4-step setup flow finishes and session is created in MongoDB
+  const handleSessionStarted = (newSession) => {
+    setActiveSession(newSession);
+    setSessionQuestions(newSession.questions || []);
+    interviewIdRef.current = newSession.id || newSession.sessionId;
+    setCurrentIndex(0);
+    setAnswers({});
+    setCurrentTextAnswer("");
+    startTimeRef.current = Date.now();
+    setShowSetupModal(false);
+
+    // Update URL so refreshing preserves the exact same question bank questions
+    navigate(`/interview?sessionId=${newSession.id || newSession.sessionId}`, {
+      replace: true,
+    });
   };
 
   // Switch questions safely, preserving text
@@ -209,27 +220,39 @@ export default function Interview() {
 
   // Copilot Action Handlers
   const handleExplainConcept = () => {
+    const qData = {
+      concepts: currentQuestion.expectedConcepts || [currentQuestion.topic || "Architecture"],
+      text: currentQuestion.questionText,
+    };
     const info = getContextualCopilot({
       action: "explain",
-      question: currentQuestion,
+      question: qData,
       answer: currentTextAnswer || voiceInterview.finalTranscript,
     });
     setCopilotDialog(info);
   };
 
   const handleImproveAnswer = () => {
+    const qData = {
+      concepts: currentQuestion.expectedConcepts || [currentQuestion.topic || "Architecture"],
+      text: currentQuestion.questionText,
+    };
     const info = getContextualCopilot({
       action: "improve",
-      question: currentQuestion,
+      question: qData,
       answer: currentTextAnswer || voiceInterview.finalTranscript,
     });
     setCopilotDialog(info);
   };
 
   const handleGenerateResponse = () => {
+    const qData = {
+      concepts: currentQuestion.expectedConcepts || [currentQuestion.topic || "Architecture"],
+      text: currentQuestion.questionText,
+    };
     const info = getContextualCopilot({
       action: "generate",
-      question: currentQuestion,
+      question: qData,
       answer: currentTextAnswer || voiceInterview.finalTranscript,
     });
     setCopilotDialog(info);
@@ -238,7 +261,7 @@ export default function Interview() {
   const handleFollowupClick = (questionText) => {
     setCopilotDialog({
       title: "Follow-up Probe Guidance",
-      text: `When addressing "${questionText}", explicitly identify the trade-off, state the failure boundary, and provide the mitigating architectural mechanism.`,
+      text: `When addressing "${questionText}", explicitly identify the trade-off, state the failure boundary, and provide the mitigating mechanism.`,
     });
   };
 
@@ -262,13 +285,8 @@ export default function Interview() {
       [currentIndex]: activeAnswer,
     };
 
-    const trackName = location.state?.track || "Software Assessment";
-    const roundName = location.state?.round || "";
-    const roleName = roundName.includes("HR")
-      ? "HR"
-      : roundName.includes("DESIGN")
-      ? "System Design"
-      : "Software";
+    const trackName = activeSession?.category || activeSession?.track || "Technical Mock";
+    const roleName = activeSession?.role || "Software";
 
     const visionData = cameraVision.getSessionAverages();
     const token = localStorage.getItem("token");
@@ -276,138 +294,189 @@ export default function Interview() {
       1,
       Math.round((Date.now() - startTimeRef.current) / 60000)
     );
-    const allConcepts = QUESTIONS.flatMap((q) => q.concepts || []);
 
     // -----------------------------------------------------------------------
-    // Step 1: Run client-side keyword evaluation as baseline
+    // Step 1: Update session with candidate submitted answers
     // -----------------------------------------------------------------------
-    const clientEvaluation = await evaluateInterviewSession({
-      questions: QUESTIONS,
-      answers: finalAnswers,
-      visionMetrics: visionData,
-      trackName,
-      roleName,
+    let savedInterviewId = interviewIdRef.current;
+    const submittedQuestions = sessionQuestions.map((q, idx) => {
+      const ans = String(finalAnswers[idx] || "").trim();
+      return {
+        ...q,
+        answerText: ans || "No response submitted",
+        score: null,
+        feedback: ans ? null : "Question was skipped or no answer provided.",
+      };
     });
 
-    // -----------------------------------------------------------------------
-    // Step 2: Persist interview record to MongoDB (using client evaluation)
-    // -----------------------------------------------------------------------
-    let savedInterviewId = null;
     if (token) {
       try {
         const saved = await apiRequest("/interviews", {
           method: "POST",
           token,
           body: {
-            title: `${trackName} Mock`,
+            interviewId: savedInterviewId,
+            title: activeSession?.title || `${trackName} Mock Session`,
             role: roleName,
-            topics: allConcepts.length > 0 ? allConcepts : ["System Design", "DSA"],
-            score: clientEvaluation.overallScore,
-            rating: clientEvaluation.rating,
-            durationMinutes: durationMinutes || 15,
+            category: activeSession?.category || trackName,
+            topics: activeSession?.topics || ["General"],
+            status: "completed",
+            score: null,
+            rating: "Pending",
+            durationMinutes: durationMinutes || 1,
             startedAt: new Date(startTimeRef.current),
             completedAt: new Date(),
-            questions: clientEvaluation.questions,
-            evaluation: {
-              technicalScore: clientEvaluation.technicalScore,
-              communicationScore: clientEvaluation.communicationScore,
-              overallScore: clientEvaluation.overallScore,
-              strengths: clientEvaluation.strengths,
-              improvements: clientEvaluation.improvements,
-              summary: clientEvaluation.summary,
-              recommendations: clientEvaluation.recommendations,
-              evaluatedBy: "keyword",
-            },
+            questions: submittedQuestions,
             visionMetrics: visionData.hasData ? visionData : undefined,
           },
         });
-        savedInterviewId = saved?.interview?.id;
+        savedInterviewId = saved?.interview?.id || saved?.interview?._id || savedInterviewId;
         interviewIdRef.current = savedInterviewId;
-        window.dispatchEvent(new Event("dashboard:refresh"));
       } catch (err) {
-        console.warn("Could not save interview record:", err.message);
+        console.warn("Could not persist interview record:", err.message);
       }
     }
 
     // -----------------------------------------------------------------------
-    // Step 3: Attempt per-question AI evaluation via backend (non-blocking)
+    // Step 2: Attempt per-question AI evaluation via backend
     // -----------------------------------------------------------------------
-    let finalEvaluation = clientEvaluation;
+    let finalEvaluation = null;
+    let aiEvaluationSucceeded = false;
 
     if (token && savedInterviewId) {
       try {
         const aiEvalResults = await Promise.allSettled(
-          QUESTIONS.map((q, idx) =>
+          sessionQuestions.map((q, idx) =>
             evaluateAnswerViaAI({
               interviewId: savedInterviewId,
               questionIndex: idx,
-              questionText: q.text,
+              questionText: q.questionText,
               questionType: q.questionType || "technical",
               difficulty: q.difficulty || "Medium",
               answerText: finalAnswers[idx] || "",
-              expectedConcepts: q.concepts || [],
+              expectedConcepts: q.expectedConcepts || [],
               token,
             })
           )
         );
 
-        // Merge AI per-question results into the evaluation
-        const enrichedQuestions = clientEvaluation.questions.map((qReview, idx) => {
-          const aiResult = aiEvalResults[idx];
-          if (aiResult.status === "fulfilled" && aiResult.value) {
-            const aiEval = aiResult.value;
-            return {
-              ...qReview,
-              score: aiEval.overallScore ?? qReview.score,
-              feedback: aiEval.feedback || qReview.feedback,
-              aiEvaluation: aiEval,
-            };
-          }
-          return qReview;
-        });
+        const fulfilledEvals = aiEvalResults
+          .map((r) => (r.status === "fulfilled" ? r.value : null))
+          .filter(Boolean);
 
-        // Compute session-level score from AI results
-        const aiScored = enrichedQuestions.filter((q) => q.aiEvaluation);
-        if (aiScored.length > 0) {
-          const aiOverall = Math.round(
-            aiScored.reduce((s, q) => s + (q.aiEvaluation?.overallScore ?? q.score), 0) /
-              aiScored.length
-          );
+        if (fulfilledEvals.length > 0) {
+          const finalized = await finalizeInterviewViaAI({
+            interviewId: savedInterviewId,
+            token,
+          });
 
-          let aiRating = "Average";
-          if (aiOverall >= 85) aiRating = "Excellent";
-          else if (aiOverall >= 70) aiRating = "Good";
-          else if (aiOverall < 50) aiRating = "Poor";
-
-          const allStrengths = [...new Set(aiScored.flatMap((q) => q.aiEvaluation?.strengths || []))].slice(0, 5);
-          const allImprovements = [...new Set(aiScored.flatMap((q) => q.aiEvaluation?.improvements || []))].slice(0, 5);
-
-          finalEvaluation = {
-            ...clientEvaluation,
-            overallScore: aiOverall,
-            rating: aiRating,
-            strengths: allStrengths.length > 0 ? allStrengths : clientEvaluation.strengths,
-            improvements: allImprovements.length > 0 ? allImprovements : clientEvaluation.improvements,
-            summary: `AI-evaluated session: ${aiOverall}/100 (${aiRating}). ${aiScored.length}/${QUESTIONS.length} answers graded by LLM rubric.`,
-            questions: enrichedQuestions,
-            evaluatedBy: "ai",
-          };
-
-          // Update the persisted record with AI scores
-          try {
-            await apiRequest(`/interviews/${savedInterviewId}/finalize`, {
-              method: "POST",
-              token,
+          if (finalized?.success && finalized.evaluation) {
+            aiEvaluationSucceeded = true;
+            const enrichedQuestions = sessionQuestions.map((q, idx) => {
+              const aiEval = fulfilledEvals[idx];
+              const qScore =
+                aiEval?.overallScore ??
+                (String(finalAnswers[idx] || "").trim() ? null : 0);
+              return {
+                ...q,
+                answerText: finalAnswers[idx] || "No response submitted",
+                score: qScore,
+                feedback:
+                  aiEval?.feedback ||
+                  (qScore === 0 ? "Question was skipped." : null),
+                aiEvaluation: aiEval || undefined,
+              };
             });
-          } catch (_) {
-            // Non-critical
+
+            finalEvaluation = {
+              overallScore: finalized.score,
+              rating: finalized.rating,
+              technicalScore: finalized.score,
+              communicationScore: finalized.score,
+              strengths: finalized.evaluation.strengths || [],
+              improvements: finalized.evaluation.improvements || [],
+              summary: finalized.evaluation.summary,
+              questions: enrichedQuestions,
+              evaluatedBy: "ai",
+            };
           }
         }
       } catch (aiErr) {
-        console.warn("AI evaluation pass failed:", aiErr.message);
+        console.warn("AI evaluation flow error:", aiErr.message);
       }
     }
 
+    // -----------------------------------------------------------------------
+    // Step 3: Honest fallback if AI evaluation was unavailable
+    // -----------------------------------------------------------------------
+    if (!aiEvaluationSucceeded) {
+      const answeredCount = Object.keys(finalAnswers).filter(
+        (k) => finalAnswers[k] && String(finalAnswers[k]).trim().length > 0
+      ).length;
+
+      if (answeredCount === 0) {
+        finalEvaluation = {
+          overallScore: 0,
+          technicalScore: 0,
+          communicationScore: 0,
+          rating: "Not Evaluated",
+          strengths: [],
+          improvements: [
+            "Submit answers to questions to receive a performance score.",
+          ],
+          summary: `You completed a ${durationMinutes}m session in ${trackName}, but no answers were submitted. (Not Evaluated)`,
+          questions: submittedQuestions.map((q) => ({ ...q, score: 0 })),
+          evaluatedBy: "none",
+        };
+      } else {
+        finalEvaluation = await evaluateInterviewSession({
+          questions: sessionQuestions,
+          answers: finalAnswers,
+          visionMetrics: visionData,
+          trackName,
+          roleName,
+        });
+      }
+
+      // Persist fallback evaluation to MongoDB so Dashboard and History match
+      if (token && savedInterviewId) {
+        try {
+          await apiRequest(`/interviews`, {
+            method: "POST",
+            token,
+            body: {
+              interviewId: savedInterviewId,
+              title: activeSession?.title || `${trackName} Mock Session`,
+              role: roleName,
+              category: activeSession?.category || trackName,
+              topics: activeSession?.topics || ["General"],
+              status: "completed",
+              score: finalEvaluation.overallScore,
+              rating: finalEvaluation.rating,
+              durationMinutes: durationMinutes || 1,
+              startedAt: new Date(startTimeRef.current),
+              completedAt: new Date(),
+              questions: finalEvaluation.questions,
+              evaluation: {
+                technicalScore: finalEvaluation.technicalScore,
+                communicationScore: finalEvaluation.communicationScore,
+                overallScore: finalEvaluation.overallScore,
+                strengths: finalEvaluation.strengths,
+                improvements: finalEvaluation.improvements,
+                summary: finalEvaluation.summary,
+                recommendations: finalEvaluation.recommendations,
+                evaluatedBy: finalEvaluation.evaluatedBy,
+              },
+              visionMetrics: visionData.hasData ? visionData : undefined,
+            },
+          });
+        } catch (_saveErr) {
+          // Non-blocking
+        }
+      }
+    }
+
+    window.dispatchEvent(new Event("dashboard:refresh"));
     setEvaluationResult(finalEvaluation);
     setEvaluating(false);
     setSaving(false);
@@ -423,53 +492,119 @@ export default function Interview() {
   const answeredCount =
     Object.keys(answers).filter((k) => (answers[k] || "").trim().length > 0).length +
     (currentTextAnswer.trim() ? 1 : 0);
-  const runningScore = Math.min(95, 60 + Math.round((answeredCount / totalQuestions) * 30));
+  const runningScore = Math.min(
+    95,
+    60 + Math.round((answeredCount / (totalQuestions || 1)) * 30)
+  );
 
-  // Confidence widget: use real presentation confidence from camera if active, otherwise baseline
   const presentationConfidence = cameraVision.isCameraActive
     ? cameraVision.metrics[1]?.value || 72
     : 72;
 
+  // Determine initial category from location.state if passed from Dashboard
+  const initialCategoryFromState = location.state?.track || location.state?.round;
+
+  if (loadingSession) {
+    return (
+      <div
+        style={{
+          minHeight: "100vh",
+          display: "grid",
+          placeItems: "center",
+          background: "#111114",
+          color: "#ffffff",
+          fontFamily: "inherit",
+        }}
+      >
+        Loading your Prepzo Question Bank session...
+      </div>
+    );
+  }
+
   return (
     <div className="iv-app">
+      {/* 4-Step Selection Flow Modal */}
+      {showSetupModal && (
+        <InterviewSetupModal
+          initialCategory={initialCategoryFromState}
+          onSessionStarted={handleSessionStarted}
+          onClose={sessionQuestions.length > 0 ? () => setShowSetupModal(false) : null}
+        />
+      )}
+
       {/* Left Navigation */}
       <InterviewSidebar />
 
       {/* Center Main Stage */}
       <main className="iv-center">
         <div className="iv-topbar">
-          <InterviewHeader
-            title={`${location.state?.track || "System Design"} Mock Session`}
-            category={location.state?.round || "Technical Round"}
-            timeRemainingLabel={`Est. ${Math.ceil(secondsRemaining / 60)} min remaining`}
-            isLive={cameraVision.isCameraActive}
-          />
+          <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", width: "100%" }}>
+            <InterviewHeader
+              title={activeSession?.title || `${activeSession?.category || "Technical"} Mock Session`}
+              category={activeSession?.category || "Technical Round"}
+              currentLabel={currentQuestion.topic || activeSession?.track || "Question Bank"}
+              difficulty={currentQuestion.difficulty || "Medium"}
+              timeRemainingLabel={`Est. ${Math.ceil(secondsRemaining / 60)} min remaining`}
+              isLive={cameraVision.isCameraActive}
+            />
+
+            <button
+              type="button"
+              className="iv-icon-btn"
+              title="Start New Session"
+              onClick={() => setShowSetupModal(true)}
+              style={{
+                width: "auto",
+                padding: "8px 14px",
+                fontSize: "12px",
+                fontWeight: "600",
+                color: "var(--iv-gold, #C89B3C)",
+                border: "1px solid rgba(200, 155, 60, 0.3)",
+                background: "rgba(200, 155, 60, 0.08)",
+                whiteSpace: "nowrap",
+                marginTop: "16px",
+              }}
+            >
+              + Configure Session
+            </button>
+          </div>
 
           <InterviewWidgets
             timeLeft={formatTimer(secondsRemaining)}
             score={runningScore}
             confidence={presentationConfidence}
-            questionsLeft={totalQuestions - currentIndex - 1}
+            questionsLeft={Math.max(0, totalQuestions - currentIndex - 1)}
             totalQuestions={totalQuestions}
           />
         </div>
 
+        {/* Live Question Card connected to Question Bank */}
         <QuestionCard
           questionNumber={currentIndex + 1}
-          questionText={currentQuestion.text}
-          hint={currentQuestion.hint}
-          expectedConcepts={currentQuestion.concepts}
+          questionText={currentQuestion.questionText || "Loading question..."}
+          category={currentQuestion.category || activeSession?.category}
+          topic={currentQuestion.topic}
+          difficulty={currentQuestion.difficulty || "Medium"}
+          sourceLabel={currentQuestion.sourceLabel || "QUESTION BANK"}
+          hint={currentQuestion.hint || "Focus on structured reasoning and edge cases."}
+          expectedConcepts={currentQuestion.expectedConcepts || []}
+          companies={currentQuestion.companies || []}
           isSpeaking={voiceInterview.isSpeaking}
           onSpeakQuestion={() => {
+            const txt = currentQuestion.questionText;
             if (voiceInterview.isSpeaking) {
               voiceInterview.stopSpeaking();
-            } else {
-              voiceInterview.speakQuestion(currentQuestion.text, true);
+            } else if (txt) {
+              voiceInterview.speakQuestion(txt, true);
             }
           }}
           onExpand={() => {}}
           onBookmark={() => {}}
-          onCopy={() => navigator.clipboard.writeText(currentQuestion.text)}
+          onCopy={() => {
+            if (currentQuestion.questionText) {
+              navigator.clipboard.writeText(currentQuestion.questionText);
+            }
+          }}
         />
 
         <AnswerPanel
@@ -516,9 +651,9 @@ export default function Interview() {
             : `Evaluating architecture and trade-offs for Question ${currentIndex + 1}.`
         }
         followups={currentQuestion.followups}
-        hintPrefix={currentQuestion.hintPrefix}
-        hintBold={currentQuestion.hintBold}
-        hintSuffix={currentQuestion.hintSuffix}
+        hintPrefix="Focus on "
+        hintBold={currentQuestion.topic || "Core Principles"}
+        hintSuffix=" — interviewers evaluate structured reasoning and failure mitigation."
         cameraProps={{
           videoRef: cameraVision.videoRef,
           isCameraActive: cameraVision.isCameraActive,
@@ -546,7 +681,7 @@ export default function Interview() {
         isOpen={showEvaluationModal}
         evaluation={evaluationResult}
         visionMetrics={cameraVision.getSessionAverages()}
-        questions={QUESTIONS}
+        questions={sessionQuestions}
         onCloseToDashboard={() => {
           setShowEvaluationModal(false);
           navigate("/dashboard");

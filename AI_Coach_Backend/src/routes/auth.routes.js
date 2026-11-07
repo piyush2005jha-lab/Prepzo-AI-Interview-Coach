@@ -1,5 +1,15 @@
 import express from "express";
-import { register, login, getMe, googleLogin, requestPasswordReset, verifyPasswordResetOtp, resetPassword } from "../controllers/auth.controller.js";
+import {
+  register,
+  login,
+  getMe,
+  googleLogin,
+  googleRedirect,
+  googleCallback,
+  requestPasswordReset,
+  verifyPasswordResetOtp,
+  resetPassword,
+} from "../controllers/auth.controller.js";
 import authMiddleware from "../middleware/auth.middleware.js";
 
 const router = express.Router();
@@ -28,6 +38,8 @@ function authRateLimit({ limit = 10, windowMs = 15 * 60 * 1000 } = {}) {
 router.post("/register", authRateLimit({ limit: 8 }), register);
 router.post("/login", authRateLimit({ limit: 15 }), login);
 router.post("/google", authRateLimit({ limit: 10 }), googleLogin);
+router.get("/google", googleRedirect);
+router.get("/google/callback", googleCallback);
 router.post("/forgot-password", authRateLimit({ limit: 4 }), requestPasswordReset);
 router.post("/verify-reset-otp", authRateLimit({ limit: 8 }), verifyPasswordResetOtp);
 router.post("/reset-password", authRateLimit({ limit: 8 }), resetPassword);

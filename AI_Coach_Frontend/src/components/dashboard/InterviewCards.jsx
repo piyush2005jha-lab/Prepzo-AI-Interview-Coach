@@ -38,10 +38,11 @@ export default function InterviewCards({ trackMastery }) {
   }, [cards]);
 
   function handleStartTrack(card) {
-    navigate("/interview", {
+    navigate("/interview/setup", {
       state: {
         track: card.title,
         round: card.no,
+        category: card.title,
       },
     });
   }

@@ -10,16 +10,18 @@ export default function EvaluationModal({
 }) {
   if (!isOpen || !evaluation) return null;
 
-  const {
-    overallScore = 80,
-    technicalScore = 80,
-    communicationScore = 80,
-    rating = "Good",
-    strengths = [],
-    improvements = [],
-    summary = "",
-    recommendations = [],
-  } = evaluation;
+  const overallScore =
+    typeof evaluation.overallScore === "number" ? evaluation.overallScore : null;
+  const technicalScore =
+    typeof evaluation.technicalScore === "number" ? evaluation.technicalScore : null;
+  const communicationScore =
+    typeof evaluation.communicationScore === "number" ? evaluation.communicationScore : null;
+  const rating = evaluation.rating || (overallScore !== null ? "Average" : "Not Evaluated");
+  const strengths = evaluation.strengths || [];
+  const improvements = evaluation.improvements || [];
+  const summary = evaluation.summary || "";
+  const recommendations = evaluation.recommendations || [];
+  const overallRubricSummary = evaluation.overallRubricSummary || null;
 
   return (
     <div
@@ -109,7 +111,7 @@ export default function EvaluationModal({
           >
             <div style={{ fontSize: "12px", color: "#a0aec0", marginBottom: "6px" }}>Overall Score</div>
             <div style={{ fontSize: "36px", fontWeight: "800", color: "var(--iv-gold, #C89B3C)" }}>
-              {overallScore}%
+              {overallScore !== null ? `${overallScore}%` : "—"}
             </div>
             <div style={{ fontSize: "11px", color: "#888" }}>Aggregated Performance</div>
           </div>
@@ -126,7 +128,7 @@ export default function EvaluationModal({
           >
             <div style={{ fontSize: "12px", color: "#a0aec0", marginBottom: "6px" }}>Technical Depth</div>
             <div style={{ fontSize: "36px", fontWeight: "800", color: "#fff" }}>
-              {technicalScore}%
+              {technicalScore !== null ? `${technicalScore}%` : "—"}
             </div>
             <div style={{ fontSize: "11px", color: "#888" }}>Concepts & Reasoning</div>
           </div>
@@ -143,7 +145,7 @@ export default function EvaluationModal({
           >
             <div style={{ fontSize: "12px", color: "#a0aec0", marginBottom: "6px" }}>Communication Clarity</div>
             <div style={{ fontSize: "36px", fontWeight: "800", color: "#fff" }}>
-              {communicationScore}%
+              {communicationScore !== null ? `${communicationScore}%` : "—"}
             </div>
             <div style={{ fontSize: "11px", color: "#888" }}>Structure & Articulation</div>
           </div>
@@ -216,6 +218,53 @@ export default function EvaluationModal({
         {summary && (
           <div style={{ marginBottom: "20px", fontSize: "13px", lineHeight: "1.6", color: "#ccc" }}>
             {summary}
+          </div>
+        )}
+
+        {/* Question-Specific Evidence Rubric Summary */}
+        {overallRubricSummary && (
+          <div
+            style={{
+              background: "rgba(200, 155, 60, 0.05)",
+              border: "1px solid rgba(200, 155, 60, 0.25)",
+              borderRadius: "14px",
+              padding: "16px",
+              marginBottom: "20px",
+            }}
+          >
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "10px", flexWrap: "wrap", gap: "8px" }}>
+              <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                <span style={{ fontSize: "16px" }}>📋</span>
+                <span style={{ fontSize: "13px", fontWeight: "700", color: "#fff" }}>
+                  Evidence-Based Rubric Summary
+                </span>
+              </div>
+              <span
+                style={{
+                  fontSize: "12px",
+                  fontWeight: "700",
+                  color: "var(--iv-gold, #C89B3C)",
+                  fontFamily: "monospace",
+                }}
+              >
+                {overallRubricSummary.totalMarksAwarded} / {overallRubricSummary.totalMaxMarks} Marks ({overallRubricSummary.totalPercentage}%)
+              </span>
+            </div>
+
+            <div style={{ display: "flex", gap: "8px", flexWrap: "wrap" }}>
+              <span style={{ fontSize: "11px", padding: "3px 8px", borderRadius: "4px", background: "rgba(72, 187, 120, 0.15)", color: "#48bb78", border: "1px solid rgba(72, 187, 120, 0.3)" }}>
+                ✓ {overallRubricSummary.coveredCount} Covered
+              </span>
+              <span style={{ fontSize: "11px", padding: "3px 8px", borderRadius: "4px", background: "rgba(200, 155, 60, 0.15)", color: "#E4C778", border: "1px solid rgba(200, 155, 60, 0.3)" }}>
+                ◐ {overallRubricSummary.partiallyCoveredCount} Partial
+              </span>
+              <span style={{ fontSize: "11px", padding: "3px 8px", borderRadius: "4px", background: "rgba(237, 137, 54, 0.15)", color: "#ed8936", border: "1px solid rgba(237, 137, 54, 0.3)" }}>
+                ✗ {overallRubricSummary.missingCount} Missing
+              </span>
+              <span style={{ fontSize: "11px", padding: "3px 8px", borderRadius: "4px", background: "rgba(255, 255, 255, 0.05)", color: "#aaa", border: "1px solid rgba(255, 255, 255, 0.1)" }}>
+                {overallRubricSummary.totalCriteriaCount} Total Criteria Evaluated
+              </span>
+            </div>
           </div>
         )}
 

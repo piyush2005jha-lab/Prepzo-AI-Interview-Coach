@@ -224,7 +224,7 @@ export default function MockHistory() {
         description:
           "Complete your first AI-powered mock interview to track your scores, duration, and detailed session evaluations here.",
         actionLabel: "+ Start Your First Mock",
-        onAction: () => navigate("/interview"),
+        onAction: () => navigate("/interview/setup"),
       }
     : isFiltered
     ? {
@@ -336,7 +336,7 @@ export default function MockHistory() {
               <button
                 type="button"
                 className="new-mock-button"
-                onClick={() => navigate("/interview")}
+                onClick={() => navigate("/interview/setup")}
               >
                 <span>+</span>
                 New Mock

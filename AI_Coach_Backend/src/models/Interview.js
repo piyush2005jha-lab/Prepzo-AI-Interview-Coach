@@ -1,16 +1,53 @@
 import mongoose from "mongoose";
 
+const criterionSchema = new mongoose.Schema(
+  {
+    criterionName: { type: String, trim: true },
+    maxMarks: { type: Number, min: 0 },
+    idealDemonstration: { type: String, trim: true },
+    candidateEvidence: { type: String, trim: true },
+    status: {
+      type: String,
+      enum: ["Covered", "Partially Covered", "Missing", "Not Applicable"],
+      default: "Missing",
+    },
+    marksAwarded: { type: Number, min: 0 },
+    improvementSuggestion: { type: String, trim: true },
+  },
+  { _id: false }
+);
+
 const questionSchema = new mongoose.Schema(
   {
+    questionKey: { type: String, trim: true },
+    externalId: { type: String, trim: true },
     questionText: { type: String, trim: true },
     answerText: { type: String, trim: true },
     questionType: { type: String, trim: true, default: "technical" },
+    category: { type: String, trim: true },
+    topic: { type: String, trim: true },
     difficulty: { type: String, trim: true, default: "Medium" },
     expectedConcepts: [String],
+    hint: { type: String, trim: true },
+    followups: [String],
+    sourceLabel: { type: String, trim: true, default: "QUESTION BANK" },
+    source: { type: mongoose.Schema.Types.Mixed },
+    starCriteria: { type: mongoose.Schema.Types.Mixed },
+    sampleAnswer: { type: String, trim: true },
+    evaluationGuideline: { type: String, trim: true },
+    companies: [String],
+    externalUrl: { type: String, trim: true },
+    acceptanceRate: { type: String, trim: true },
     score: { type: Number, min: 0, max: 100 },
     feedback: { type: String, trim: true },
+    isSkipped: { type: Boolean, default: false },
     aiEvaluation: {
       rubricType: { type: String, trim: true },
+      rubricName: { type: String, trim: true },
+      category: { type: String, trim: true },
+      criteria: [criterionSchema],
+      totalAwardedMarks: { type: Number, min: 0 },
+      totalApplicableMarks: { type: Number, min: 0 },
       dimensionScores: { type: mongoose.Schema.Types.Mixed },
       overallScore: { type: Number, min: 0, max: 100 },
       computedOverall: { type: Number, min: 0, max: 100 },
@@ -25,6 +62,7 @@ const questionSchema = new mongoose.Schema(
       suggestedApproach: { type: String, trim: true },
       followUpQuestion: { type: String, trim: true },
       feedback: { type: String, trim: true },
+      isSkipped: { type: Boolean, default: false },
     },
     codingSubmission: {
       code: { type: String },
@@ -133,6 +171,18 @@ const interviewSchema = new mongoose.Schema(
       },
       summary: { type: String, trim: true },
       recommendations: [String],
+      overallRubricSummary: {
+        totalMarksAwarded: { type: Number, min: 0 },
+        totalMaxMarks: { type: Number, min: 0 },
+        totalPercentage: { type: Number, min: 0, max: 100 },
+        coveredCount: { type: Number, min: 0 },
+        partiallyCoveredCount: { type: Number, min: 0 },
+        missingCount: { type: Number, min: 0 },
+        totalCriteriaCount: { type: Number, min: 0 },
+        categoryBreakdown: { type: mongoose.Schema.Types.Mixed },
+        masteredCriteria: [String],
+        criteriaNeedingPractice: [String],
+      },
       evaluatedBy: { type: String, trim: true },
       generatedAt: { type: Date },
     },
@@ -146,6 +196,7 @@ const interviewSchema = new mongoose.Schema(
       faceVisibilityAvg: { type: Number, min: 0, max: 100 },
       headOrientation: { type: String, trim: true },
       postureObservation: { type: String, trim: true },
+      behavioralBreakdown: { type: mongoose.Schema.Types.Mixed },
       notes: { type: String, trim: true },
     },
   },

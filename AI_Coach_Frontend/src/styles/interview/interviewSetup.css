@@ -1,0 +1,644 @@
+/* PREPZO INTERVIEW SETUP FLOW MODAL */
+.iv-setup-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: 1000;
+  background: rgba(8, 8, 10, 0.88);
+  backdrop-filter: blur(16px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 24px;
+}
+
+.iv-setup-modal {
+  width: 100%;
+  max-width: 820px;
+  background: linear-gradient(180deg, #16161a 0%, #111114 100%);
+  border: 1px solid rgba(200, 155, 60, 0.28);
+  border-radius: 24px;
+  box-shadow: 0 30px 90px rgba(0, 0, 0, 0.85), 0 0 40px rgba(200, 155, 60, 0.08);
+  overflow: hidden;
+  display: flex;
+  flex-direction: column;
+  position: relative;
+  animation: ivModalIn 0.24s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+@keyframes ivModalIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+/* HEADER WITH NAVIGATION CONTROLS */
+.iv-setup-header {
+  padding: 22px 36px 18px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  position: relative;
+}
+
+.iv-setup-header-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+}
+
+.iv-header-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  height: 36px;
+  padding: 0 12px;
+  border-radius: 10px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: rgba(255, 255, 255, 0.04);
+  color: rgba(255, 255, 255, 0.8);
+  font-size: 13px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.iv-header-btn:hover {
+  border-color: rgba(200, 155, 60, 0.5);
+  background: rgba(200, 155, 60, 0.08);
+  color: #ffffff;
+  transform: translateY(-1px);
+}
+
+.iv-header-btn:focus-visible {
+  outline: 2px solid var(--iv-gold, #C89B3C);
+  outline-offset: 2px;
+}
+
+.iv-header-btn-text {
+  font-size: 13px;
+}
+
+.iv-header-close {
+  width: 36px;
+  padding: 0;
+  color: rgba(255, 255, 255, 0.65);
+}
+
+.iv-header-close:hover {
+  color: #ffffff;
+  border-color: rgba(239, 68, 68, 0.45);
+  background: rgba(239, 68, 68, 0.12);
+}
+
+.iv-header-spacer {
+  width: 36px;
+  height: 36px;
+  visibility: hidden;
+}
+
+.iv-setup-title-group h2 {
+  font-family: 'Fraunces', serif;
+  font-size: 26px;
+  color: #ffffff;
+  margin: 0 0 6px;
+  letter-spacing: -0.3px;
+}
+
+.iv-setup-title-group p {
+  font-size: 14px;
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0;
+}
+
+/* STEPPER PROGRESS */
+.iv-setup-stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  padding: 16px 36px;
+  background: rgba(255, 255, 255, 0.015);
+  border-bottom: 1px solid rgba(255, 255, 255, 0.04);
+}
+
+.iv-step-node {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13px;
+  font-weight: 500;
+  color: rgba(255, 255, 255, 0.4);
+  cursor: pointer;
+  transition: all 0.2s ease;
+  user-select: none;
+}
+
+.iv-step-node:focus-visible {
+  outline: 2px solid var(--iv-gold, #C89B3C);
+  outline-offset: 3px;
+  border-radius: 6px;
+}
+
+.iv-step-node.active {
+  color: var(--iv-gold, #C89B3C);
+  font-weight: 600;
+}
+
+.iv-step-node.completed {
+  color: #4ADE80;
+}
+
+.iv-step-circle {
+  width: 26px;
+  height: 26px;
+  border-radius: 50%;
+  border: 1px solid rgba(255, 255, 255, 0.15);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 12px;
+  background: rgba(255, 255, 255, 0.03);
+}
+
+.iv-step-node.active .iv-step-circle {
+  border-color: var(--iv-gold, #C89B3C);
+  background: rgba(200, 155, 60, 0.15);
+  color: var(--iv-gold, #C89B3C);
+}
+
+.iv-step-node.completed .iv-step-circle {
+  border-color: #4ADE80;
+  background: rgba(74, 222, 128, 0.15);
+  color: #4ADE80;
+}
+
+.iv-step-divider {
+  flex: 1;
+  height: 1px;
+  background: rgba(255, 255, 255, 0.08);
+}
+
+.iv-setup-body {
+  padding: 28px 36px;
+  min-height: 340px;
+}
+
+/* STEP 1: CATEGORY GRID */
+.iv-category-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 16px;
+}
+
+.iv-cat-card {
+  padding: 20px;
+  border-radius: 16px;
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: rgba(255, 255, 255, 0.02);
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  user-select: none;
+}
+
+.iv-cat-card:hover {
+  border-color: rgba(200, 155, 60, 0.4);
+  background: rgba(200, 155, 60, 0.04);
+  transform: translateY(-2px);
+}
+
+.iv-cat-card:focus-visible {
+  outline: 2px solid var(--iv-gold, #C89B3C);
+  outline-offset: 2px;
+}
+
+.iv-cat-card.selected {
+  border-color: var(--iv-gold, #C89B3C);
+  background: linear-gradient(135deg, rgba(200, 155, 60, 0.12), rgba(200, 155, 60, 0.03));
+  box-shadow: 0 0 20px rgba(200, 155, 60, 0.15);
+}
+
+.iv-cat-card-top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+}
+
+.iv-cat-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: 10px;
+  background: rgba(200, 155, 60, 0.1);
+  color: var(--iv-gold, #C89B3C);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+}
+
+.iv-cat-badge {
+  font-size: 11px;
+  padding: 2px 8px;
+  border-radius: 100px;
+  background: rgba(255, 255, 255, 0.06);
+  color: rgba(255, 255, 255, 0.6);
+}
+
+.iv-cat-title {
+  font-size: 17px;
+  font-weight: 600;
+  color: #ffffff;
+  margin: 4px 0 0;
+}
+
+.iv-cat-desc {
+  font-size: 13px;
+  line-height: 1.4;
+  color: rgba(255, 255, 255, 0.6);
+  margin: 0;
+}
+
+/* STEP 2: CONFIGURATION */
+.iv-config-section {
+  display: flex;
+  flex-direction: column;
+  gap: 24px;
+}
+
+.iv-config-group {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.iv-config-label {
+  font-size: 13px;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.8px;
+  color: rgba(255, 255, 255, 0.7);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.iv-config-pills {
+  display: flex;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+
+.iv-pill-btn {
+  padding: 10px 20px;
+  border-radius: 12px;
+  font-size: 14px;
+  font-weight: 500;
+  border: 1px solid rgba(255, 255, 255, 0.1);
+  background: rgba(255, 255, 255, 0.03);
+  color: rgba(255, 255, 255, 0.7);
+  cursor: pointer;
+  transition: all 0.18s ease;
+}
+
+.iv-pill-btn:hover {
+  border-color: rgba(200, 155, 60, 0.4);
+  color: #ffffff;
+}
+
+.iv-pill-btn:focus-visible {
+  outline: 2px solid var(--iv-gold, #C89B3C);
+  outline-offset: 2px;
+}
+
+.iv-pill-btn.active {
+  border-color: var(--iv-gold, #C89B3C);
+  background: rgba(200, 155, 60, 0.16);
+  color: var(--iv-gold, #C89B3C);
+  font-weight: 600;
+}
+
+.iv-topic-select {
+  width: 100%;
+  padding: 12px 16px;
+  border-radius: 12px;
+  background: #141417;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  color: #ffffff;
+  font-size: 14px;
+  outline: none;
+  cursor: pointer;
+  transition: border-color 0.2s;
+}
+
+.iv-topic-select:focus {
+  border-color: var(--iv-gold, #C89B3C);
+}
+
+/* STEP 3: PREVIEW CARD */
+.iv-preview-card {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(200, 155, 60, 0.25);
+  border-radius: 18px;
+  padding: 24px;
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+}
+
+.iv-preview-row {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding-bottom: 12px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.05);
+}
+
+.iv-preview-row:last-child {
+  padding-bottom: 0;
+  border-bottom: none;
+}
+
+.iv-preview-key {
+  font-size: 13px;
+  color: rgba(255, 255, 255, 0.5);
+  text-transform: uppercase;
+  letter-spacing: 0.6px;
+}
+
+.iv-preview-val {
+  font-size: 15px;
+  font-weight: 600;
+  color: #ffffff;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+/* FOOTER */
+.iv-setup-footer {
+  padding: 20px 36px 28px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+
+.iv-btn-secondary {
+  padding: 11px 22px;
+  border-radius: 12px;
+  border: 1px solid rgba(255, 255, 255, 0.12);
+  background: transparent;
+  color: rgba(255, 255, 255, 0.7);
+  font-size: 14px;
+  cursor: pointer;
+  transition: all 0.2s;
+}
+
+.iv-btn-secondary:hover {
+  background: rgba(255, 255, 255, 0.05);
+  color: #ffffff;
+}
+
+.iv-btn-secondary:focus-visible {
+  outline: 2px solid var(--iv-gold, #C89B3C);
+  outline-offset: 2px;
+}
+
+.iv-btn-primary {
+  padding: 12px 28px;
+  border-radius: 12px;
+  border: none;
+  background: linear-gradient(120deg, #C89B3C, #E4C778);
+  color: #0B0B0D;
+  font-size: 15px;
+  font-weight: 700;
+  cursor: pointer;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+  box-shadow: 0 4px 18px rgba(200, 155, 60, 0.28);
+}
+
+.iv-btn-primary:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 6px 24px rgba(200, 155, 60, 0.4);
+}
+
+.iv-btn-primary:focus-visible {
+  outline: 2px solid #ffffff;
+  outline-offset: 2px;
+}
+
+.iv-btn-primary:disabled {
+  opacity: 0.5;
+  cursor: not-allowed;
+  transform: none;
+}
+
+/* EXIT CONFIRMATION DIALOG */
+.iv-confirm-overlay {
+  position: absolute;
+  inset: 0;
+  background: rgba(8, 8, 10, 0.88);
+  backdrop-filter: blur(12px);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: 100;
+  padding: 24px;
+  border-radius: 24px;
+  animation: ivModalIn 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.iv-confirm-card {
+  max-width: 420px;
+  width: 100%;
+  background: linear-gradient(180deg, #1C1C21 0%, #131316 100%);
+  border: 1px solid rgba(200, 155, 60, 0.35);
+  border-radius: 20px;
+  padding: 28px 24px;
+  box-shadow: 0 25px 60px rgba(0, 0, 0, 0.9), 0 0 35px rgba(200, 155, 60, 0.12);
+  text-align: center;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  gap: 12px;
+}
+
+.iv-confirm-icon-wrap {
+  width: 52px;
+  height: 52px;
+  border-radius: 50%;
+  background: rgba(200, 155, 60, 0.12);
+  border: 1px solid rgba(200, 155, 60, 0.35);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  margin-bottom: 4px;
+}
+
+.iv-confirm-title {
+  font-family: 'Fraunces', serif;
+  font-size: 21px;
+  color: #ffffff;
+  margin: 0;
+  letter-spacing: -0.2px;
+}
+
+.iv-confirm-desc {
+  font-size: 13.5px;
+  line-height: 1.5;
+  color: rgba(255, 255, 255, 0.68);
+  margin: 0 0 10px;
+}
+
+.iv-confirm-actions {
+  display: flex;
+  gap: 12px;
+  width: 100%;
+  justify-content: center;
+  margin-top: 6px;
+}
+
+.iv-confirm-btn {
+  flex: 1;
+  padding: 11px 16px;
+  border-radius: 12px;
+  font-size: 13.5px;
+  font-weight: 600;
+  cursor: pointer;
+  transition: all 0.2s cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+.iv-confirm-btn-cancel {
+  background: rgba(255, 255, 255, 0.05);
+  border: 1px solid rgba(255, 255, 255, 0.14);
+  color: rgba(255, 255, 255, 0.85);
+}
+
+.iv-confirm-btn-cancel:hover {
+  background: rgba(255, 255, 255, 0.1);
+  color: #ffffff;
+  border-color: rgba(255, 255, 255, 0.25);
+}
+
+.iv-confirm-btn-cancel:focus-visible {
+  outline: 2px solid rgba(255, 255, 255, 0.4);
+  outline-offset: 2px;
+}
+
+.iv-confirm-btn-exit {
+  background: linear-gradient(135deg, #C89B3C 0%, #B88528 100%);
+  border: 1px solid rgba(200, 155, 60, 0.4);
+  color: #0B0B0D;
+  font-weight: 700;
+  box-shadow: 0 4px 14px rgba(200, 155, 60, 0.25);
+}
+
+.iv-confirm-btn-exit:hover {
+  background: linear-gradient(135deg, #DBAE4C 0%, #C99736 100%);
+  transform: translateY(-1px);
+  box-shadow: 0 6px 20px rgba(200, 155, 60, 0.4);
+}
+
+.iv-confirm-btn-exit:focus-visible {
+  outline: 2px solid var(--iv-gold, #C89B3C);
+  outline-offset: 2px;
+}
+
+/* RESPONSIVE ADAPTATIONS */
+@media (max-width: 640px) {
+  .iv-setup-overlay {
+    padding: 12px;
+  }
+
+  .iv-setup-modal {
+    max-height: 94vh;
+    border-radius: 18px;
+    overflow-y: auto;
+  }
+
+  .iv-setup-header {
+    padding: 16px 20px 14px;
+    gap: 8px;
+  }
+
+  .iv-setup-header-top {
+    margin-bottom: 4px;
+  }
+
+  .iv-header-btn {
+    height: 34px;
+    font-size: 12px;
+  }
+
+  .iv-setup-title-group h2 {
+    font-size: 20px;
+  }
+
+  .iv-setup-title-group p {
+    font-size: 12.5px;
+  }
+
+  .iv-setup-stepper {
+    padding: 12px 18px;
+    gap: 4px;
+  }
+
+  .iv-step-node {
+    font-size: 11px;
+    gap: 4px;
+  }
+
+  .iv-step-circle {
+    width: 22px;
+    height: 22px;
+    font-size: 11px;
+  }
+
+  .iv-setup-body {
+    padding: 20px 18px;
+    min-height: auto;
+  }
+
+  .iv-category-grid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+
+  .iv-setup-footer {
+    padding: 16px 18px 20px;
+  }
+
+  .iv-confirm-card {
+    padding: 22px 18px;
+  }
+
+  .iv-confirm-title {
+    font-size: 18px;
+  }
+
+  .iv-confirm-actions {
+    flex-direction: column;
+  }
+}
+
+@media (max-width: 480px) {
+  .iv-header-btn-text {
+    display: none;
+  }
+
+  .iv-header-back {
+    width: 36px;
+    padding: 0;
+  }
+}

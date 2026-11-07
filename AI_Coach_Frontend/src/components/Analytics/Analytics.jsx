@@ -127,9 +127,11 @@ function Copilot() {
 
   const handleStartRecommended = () => {
     if (recommended) {
-      navigate(`/interview?track=${encodeURIComponent(recommended.track)}&difficulty=${encodeURIComponent(recommended.difficulty)}`);
+      navigate("/interview/setup", {
+        state: { track: recommended.track, difficulty: recommended.difficulty },
+      });
     } else {
-      navigate("/interview");
+      navigate("/interview/setup");
     }
   };
 

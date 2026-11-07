@@ -5,7 +5,14 @@ import nodemailer from "nodemailer";
 import { OAuth2Client } from "google-auth-library";
 import User from "../models/User.js";
 
-const googleClient = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+function getGoogleClient() {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const redirectUri =
+    process.env.GOOGLE_CALLBACK_URL ||
+    `${(process.env.BACKEND_URL || "http://localhost:5000").replace(/\/+$/, "")}/api/auth/google/callback`;
+  return new OAuth2Client(clientId, clientSecret, redirectUri);
+}
 const normalizeEmail = (email = "") => String(email).trim().toLowerCase();
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
 
@@ -94,25 +101,147 @@ export const login = async (req, res) => {
 export const googleLogin = async (req, res) => {
   try {
     const credential = String(req.body.credential || "");
-    if (!credential) return res.status(400).json({ success: false, message: "Google credential is missing." });
-    if (!process.env.GOOGLE_CLIENT_ID) return res.status(503).json({ success: false, message: "Google sign-in is not configured on the server yet." });
-    const ticket = await googleClient.verifyIdToken({ idToken: credential, audience: process.env.GOOGLE_CLIENT_ID });
+    if (!credential) {
+      return res.status(400).json({ success: false, message: "Google credential is required." });
+    }
+    const clientId = process.env.GOOGLE_CLIENT_ID;
+    if (!clientId || clientId.includes("your_google_oauth")) {
+      return res.status(503).json({
+        success: false,
+        message:
+          "Google sign-in is not configured on the server yet. Please configure GOOGLE_CLIENT_ID in the backend environment variables.",
+      });
+    }
+
+    const client = getGoogleClient();
+    const ticket = await client.verifyIdToken({
+      idToken: credential,
+      audience: clientId,
+    });
     const payload = ticket.getPayload();
-    if (!payload?.email || !payload.email_verified) return res.status(401).json({ success: false, message: "Google could not verify this email address." });
+    if (!payload?.email || !payload.email_verified) {
+      return res.status(401).json({ success: false, message: "Google could not verify this email address." });
+    }
+
+    const email = normalizeEmail(payload.email);
+    let user = await User.findOne({ email });
+
+    if (!user) {
+      const randomPassword = crypto.randomBytes(48).toString("hex");
+      user = await User.create({
+        name: payload.name || email.split("@")[0],
+        email,
+        password: await bcrypt.hash(randomPassword, 12),
+        authProvider: "google",
+        googleId: payload.sub,
+        emailVerified: true,
+        avatarUrl: payload.picture || "",
+      });
+    } else {
+      if (!user.googleId) user.googleId = payload.sub;
+      user.emailVerified = true;
+      if (!user.avatarUrl && payload.picture) user.avatarUrl = payload.picture;
+      await user.save();
+    }
+
+    return res.status(200).json({
+      success: true,
+      message: "Google sign-in successful.",
+      token: createSessionToken(user),
+      user: publicUser(user),
+    });
+  } catch (error) {
+    console.error("Google sign-in error:", error.message);
+    return res.status(401).json({
+      success: false,
+      message: error.message || "Google sign-in verification failed. Please try again.",
+    });
+  }
+};
+
+export const googleRedirect = (req, res) => {
+  const clientId = process.env.GOOGLE_CLIENT_ID;
+  const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
+  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+  if (!clientId || clientId.includes("your_google_oauth")) {
+    return res.redirect(
+      `${frontendUrl}/login?error=${encodeURIComponent(
+        "Google OAuth is not configured on the server yet. Please set GOOGLE_CLIENT_ID in your backend .env file."
+      )}`
+    );
+  }
+  if (!clientSecret || clientSecret.includes("your_google_oauth")) {
+    return res.redirect(
+      `${frontendUrl}/login?error=${encodeURIComponent(
+        "Google OAuth is not configured on the server yet. Please set GOOGLE_CLIENT_SECRET in your backend .env file."
+      )}`
+    );
+  }
+  const client = getGoogleClient();
+  const stateParam = req.query.redirect || req.query.state || "";
+  const authUrl = client.generateAuthUrl({
+    access_type: "offline",
+    scope: ["openid", "email", "profile"],
+    prompt: "select_account",
+    state: stateParam,
+  });
+  return res.redirect(authUrl);
+};
+
+export const googleCallback = async (req, res) => {
+  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+  try {
+    const code = req.query.code;
+    if (!code) {
+      return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent("Google authorization code was missing.")}`);
+    }
+    const client = getGoogleClient();
+    const { tokens } = await client.getToken(code);
+    const ticket = await client.verifyIdToken({
+      idToken: tokens.id_token,
+      audience: process.env.GOOGLE_CLIENT_ID,
+    });
+    const payload = ticket.getPayload();
+    if (!payload?.email || !payload.email_verified) {
+      return res.redirect(`${frontendUrl}/login?error=${encodeURIComponent("Google email verification failed.")}`);
+    }
+
     const email = normalizeEmail(payload.email);
     let user = await User.findOne({ email });
     if (!user) {
       const randomPassword = crypto.randomBytes(48).toString("hex");
-      user = await User.create({ name: payload.name || email.split("@")[0], email, password: await bcrypt.hash(randomPassword, 12), authProvider: "google", googleId: payload.sub, emailVerified: true });
+      user = await User.create({
+        name: payload.name || email.split("@")[0],
+        email,
+        password: await bcrypt.hash(randomPassword, 12),
+        authProvider: "google",
+        googleId: payload.sub,
+        emailVerified: true,
+        avatarUrl: payload.picture || "",
+      });
     } else {
       if (!user.googleId) user.googleId = payload.sub;
       user.emailVerified = true;
+      if (!user.avatarUrl && payload.picture) user.avatarUrl = payload.picture;
       await user.save();
     }
-    return res.status(200).json({ success: true, message: "Google sign-in successful.", token: createSessionToken(user), user: publicUser(user) });
+
+    const token = createSessionToken(user);
+    const redirectState = req.query.state
+      ? `&redirect=${encodeURIComponent(req.query.state)}`
+      : "";
+    return res.redirect(
+      `${frontendUrl}/login?token=${token}&user=${encodeURIComponent(
+        JSON.stringify(publicUser(user))
+      )}${redirectState}`
+    );
   } catch (error) {
-    console.error("Google sign-in error:", error.message);
-    return res.status(401).json({ success: false, message: "Google sign-in failed. Please try again." });
+    console.error("Google callback error:", error.message);
+    return res.redirect(
+      `${frontendUrl}/login?error=${encodeURIComponent(
+        error.message || "Google authentication failed. Please try again."
+      )}`
+    );
   }
 };
 

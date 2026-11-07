@@ -1,6 +1,8 @@
 import express from "express";
 import authMiddleware from "../middleware/auth.middleware.js";
 import {
+  createInterviewSession,
+  getInterviewTopics,
   recordInterview,
   getInterviews,
   getMockHistoryStats,
@@ -15,6 +17,8 @@ const router = express.Router();
 
 router.use(authMiddleware);
 
+router.post("/session", createInterviewSession);
+router.get("/topics", getInterviewTopics);
 router.post("/", recordInterview);
 router.get("/", getInterviews);
 router.get("/stats", getMockHistoryStats);

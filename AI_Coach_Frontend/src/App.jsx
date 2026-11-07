@@ -11,8 +11,11 @@ import { apiRequest } from "./services/api";
 import { useTheme } from "./context/ThemeContext.jsx";
 
 import Login from "./pages/login/Login";
+import Register from "./pages/login/Register";
 import ForgotPassword from "./pages/login/ForgotPassword";
+import LandingPage from "./pages/landing/LandingPage";
 import Dashboard from "./pages/dashboard/Dashboard";
+import InterviewSetupPage from "./pages/interview/InterviewSetupPage";
 import Interview from "./pages/interview/Interview";
 import Analytics from "./pages/analytics/Analytics";
 import MockHistory from "./pages/MockHistory/MockHistory";
@@ -32,7 +35,13 @@ function clearSession() {
 function ProtectedRoute({ children }) {
   const location = useLocation();
   const { syncAppearanceFromServer } = useTheme();
-  const [status, setStatus] = useState("checking");
+
+  // Optimistically honor local session to prevent jarring screen flash or logout on refresh
+  const [status, setStatus] = useState(() => {
+    const token = localStorage.getItem("token");
+    const loggedIn = localStorage.getItem("isLoggedIn");
+    return token && loggedIn === "true" ? "authenticated" : "checking";
+  });
 
   useEffect(() => {
     const controller = new AbortController();
@@ -43,8 +52,6 @@ function ProtectedRoute({ children }) {
       setStatus("unauthenticated");
       return () => controller.abort();
     }
-
-    setStatus("checking");
 
     apiRequest("/auth/me", {
       token,
@@ -65,12 +72,21 @@ function ProtectedRoute({ children }) {
       .catch((error) => {
         if (error.name === "AbortError") return;
 
-        clearSession();
-        setStatus("unauthenticated");
+        // Only clear session if explicitly unauthenticated (401 / 403 / invalid user)
+        const isAuthError =
+          error.status === 401 ||
+          error.status === 403 ||
+          error.message?.includes("User not found") ||
+          error.message?.includes("Invalid authentication");
+
+        if (isAuthError) {
+          clearSession();
+          setStatus("unauthenticated");
+        }
       });
 
     return () => controller.abort();
-  }, [location.pathname, syncAppearanceFromServer]);
+  }, [syncAppearanceFromServer]);
 
   if (status === "checking") {
     return (
@@ -105,25 +121,39 @@ function ProtectedPage({ children }) {
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Navigate to="/login" replace />} />
-
+      {/* Public Landing & Authentication */}
+      <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<Login />} />
+      <Route path="/register" element={<Register />} />
+      <Route path="/signup" element={<Register />} />
       <Route path="/forgot-password" element={<ForgotPassword />} />
 
+      {/* Protected Interview Setup & Active Interview */}
       <Route
-        path="/dashboard"
+        path="/interview/setup"
         element={
           <ProtectedPage>
-            <Dashboard />
+            <InterviewSetupPage />
           </ProtectedPage>
         }
       />
+      <Route path="/interview-setup" element={<Navigate to="/interview/setup" replace />} />
+      <Route path="/interview/new" element={<Navigate to="/interview/setup" replace />} />
 
       <Route
         path="/interview"
         element={
           <ProtectedPage>
             <Interview />
+          </ProtectedPage>
+        }
+      />
+
+      <Route
+        path="/dashboard"
+        element={
+          <ProtectedPage>
+            <Dashboard />
           </ProtectedPage>
         }
       />

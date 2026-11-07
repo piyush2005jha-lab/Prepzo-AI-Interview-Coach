@@ -1,6 +1,16 @@
+import fs from "node:fs";
+import path from "node:path";
+import { fileURLToPath } from "node:url";
 import mongoose from "mongoose";
 import Interview from "../models/Interview.js";
-import { generateAIResponse } from "../services/ai/providers.js";
+import Question from "../models/Question.js";
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+import {
+  generateAIResponse,
+  getProviderConfigStatus,
+} from "../services/ai/providers.js";
 import {
   buildEvaluationPrompt,
   validateEvaluationResponse,
@@ -19,9 +29,52 @@ import {
 
 export { getValidScore, getValidatedDurationMinutes, isCompletedSession };
 
-// Default provider/model used when the caller does not specify one
-const DEFAULT_EVAL_PROVIDER = "openai";
-const DEFAULT_EVAL_MODEL = "gpt-4o-mini";
+export function resolveEvalProviderAndModel(requestedProvider, requestedModel) {
+  const providers = getProviderConfigStatus();
+
+  // If specific provider requested, check if it exists and whether it is configured
+  if (requestedProvider) {
+    const found = providers.find((p) => p.id === requestedProvider);
+    if (found) {
+      const model = requestedModel || found.defaultModel || found.models[0]?.id;
+      return {
+        providerId: found.id,
+        modelId: model,
+        isConfigured: found.isConfigured,
+      };
+    }
+  }
+
+  // Priority 1: Google Gemini (Free Tier)
+  const gemini = providers.find((p) => p.id === "gemini" && p.isConfigured);
+  if (gemini) {
+    return {
+      providerId: gemini.id,
+      modelId: requestedModel || gemini.defaultModel || "gemini-2.5-flash",
+      isConfigured: true,
+    };
+  }
+
+  // Priority 2: Any configured provider on the backend
+  const anyConfigured = providers.find((p) => p.isConfigured);
+  if (anyConfigured) {
+    return {
+      providerId: anyConfigured.id,
+      modelId: requestedModel || anyConfigured.defaultModel,
+      isConfigured: true,
+    };
+  }
+
+  // Fallback when none configured: default to Gemini so error points to GEMINI_API_KEY
+  return {
+    providerId: "gemini",
+    modelId: requestedModel || "gemini-2.5-flash",
+    isConfigured: false,
+  };
+}
+
+const DEFAULT_EVAL_PROVIDER = "gemini";
+const DEFAULT_EVAL_MODEL = "gemini-2.5-flash";
 const DAY_MS = 24 * 60 * 60 * 1000;
 
 // ---------------------------------------------------------------------------
@@ -281,7 +334,9 @@ export function serializeInterviewSummary(item) {
       ? item.rating && item.rating !== "Pending"
         ? item.rating
         : getRatingFromScore(validScore)
-      : "Unevaluated";
+      : item.rating === "Pending"
+      ? "Evaluation Pending"
+      : item.rating || "Not Evaluated";
 
   const hasEvaluationObject = Boolean(
     item.evaluation &&
@@ -465,7 +520,9 @@ export function buildSessionReport(interview) {
       ? interview.rating && interview.rating !== "Pending"
         ? interview.rating
         : getRatingFromScore(validScore)
-      : "Unevaluated";
+      : interview.rating === "Pending"
+      ? "Evaluation Pending"
+      : interview.rating || "Not Evaluated";
 
   // Question-by-question evaluations (using actual persisted records only)
   const questionEvaluations = questions.map((q, idx) => {
@@ -516,6 +573,23 @@ export function buildSessionReport(interview) {
       dim.result ??
       null;
 
+    const criteriaList = Array.isArray(ai.criteria) && ai.criteria.length > 0
+      ? ai.criteria
+      : Object.keys(dim).length > 0
+      ? Object.entries(dim).map(([k, v]) => ({
+          criterionName: k.replace(/([A-Z])/g, " $1").replace(/^./, (s) => s.toUpperCase()),
+          maxMarks: 20,
+          idealDemonstration: "Demonstrate clear technical understanding of this dimension.",
+          candidateEvidence: isSkipped ? "No response submitted." : "Addressed in submitted response.",
+          status: isSkipped ? "Missing" : (v >= 70 ? "Covered" : v > 30 ? "Partially Covered" : "Missing"),
+          marksAwarded: isSkipped ? 0 : Math.round((v / 100) * 20),
+          improvementSuggestion: isSkipped ? "Provide an answer for this prompt." : "Expand on implementation details and trade-offs.",
+        }))
+      : [];
+
+    const totalAwarded = ai.totalAwardedMarks ?? criteriaList.reduce((s, c) => s + (c.marksAwarded || 0), 0);
+    const totalApplicable = ai.totalApplicableMarks ?? criteriaList.reduce((s, c) => s + (c.status !== "Not Applicable" ? c.maxMarks || 0 : 0), 0);
+
     return {
       questionNumber: idx + 1,
       questionText: q.questionText || `Question ${idx + 1}`,
@@ -529,8 +603,14 @@ export function buildSessionReport(interview) {
         qScore !== null ||
           q.feedback ||
           ai.feedback ||
+          criteriaList.length > 0 ||
           Object.keys(dim).length > 0
       ),
+      criteria: criteriaList,
+      rubricName: ai.rubricName || (ai.rubricType ? ai.rubricType.toUpperCase() + " Rubric" : "Question Evaluation Rubric"),
+      rubricType: ai.rubricType || q.questionType || "technical",
+      totalAwardedMarks: totalAwarded,
+      totalApplicableMarks: totalApplicable,
       dimensionScores: Object.keys(dim).length > 0 ? dim : null,
       metrics: {
         technicalCorrectness:
@@ -672,6 +752,60 @@ export function buildSessionReport(interview) {
       : null,
   };
 
+  // Behavioral Evaluation Breakdown (Visibility, Confidence, Communication, Body Language)
+  cameraAnalysis.behavioralBreakdown = {
+    visibility: {
+      score: cameraAnalysis.faceVisibility,
+      status: cameraAnalysis.available ? "Measured" : "Unavailable (No Video)",
+      indicator: cameraAnalysis.available ? "Face detection rate across frames" : "Webcam video feed inactive",
+      evidence: cameraAnalysis.available
+        ? `Face was clearly detected in ${cameraAnalysis.faceVisibility}% of captured frames.`
+        : "Camera was not enabled during this interview; face visibility was not measured.",
+      suggestion: cameraAnalysis.available
+        ? (cameraAnalysis.faceVisibility >= 75
+            ? "Strong framing and face visibility maintained throughout the interview."
+            : "Ensure proper front-facing lighting and position the webcam directly at eye level.")
+        : "Enable camera during practice to receive automated webcam framing and visibility telemetry.",
+    },
+    confidence: {
+      score: cameraAnalysis.available
+        ? cameraAnalysis.presentationComposureProxy
+        : (validScore !== null ? Math.min(85, Math.max(45, validScore)) : null),
+      status: cameraAnalysis.available
+        ? "Measured via composure proxy"
+        : (validScore !== null ? "Measured via answer structure" : "Unavailable"),
+      indicator: cameraAnalysis.available
+        ? "Head stability & camera-facing presence"
+        : "Pacing & assertive technical articulation (accent-neutral)",
+      evidence: cameraAnalysis.available
+        ? `Maintained ${cameraAnalysis.presentationComposureProxy}% composure stability across questions.`
+        : (validScore !== null
+            ? "Evaluated based on direct answer structure without inferring psychological state or accent."
+            : "No response data available to measure technical confidence."),
+      suggestion: "Maintain steady pacing, explain key trade-offs assertively, and avoid rushed answers.",
+    },
+    communication: {
+      score: null, // assigned below after communicationPerformance is calculated
+      status: "Unavailable",
+      indicator: "Clarity of explanations, structure and conciseness",
+      evidence: "",
+      suggestion: "Open answers with a high-level thesis before elaborating on internal mechanisms.",
+    },
+    bodyLanguage: {
+      score: cameraAnalysis.available
+        ? Math.round(((cameraAnalysis.postureAlignment || 70) + (cameraAnalysis.eyeContactProxy || 70)) / 2)
+        : null,
+      status: cameraAnalysis.available ? "Measured via posture/gaze telemetry" : "Unavailable (No Video)",
+      indicator: cameraAnalysis.available ? "Shoulder alignment & screen gaze attention" : "Camera analysis was disabled or unavailable",
+      evidence: cameraAnalysis.available
+        ? `Shoulder symmetry averaged ${cameraAnalysis.postureAlignment}%; camera-facing gaze was ${cameraAnalysis.eyeContactProxy}%.`
+        : "Video stream was inactive during this session. Body language was NOT inferred without actual visual telemetry.",
+      suggestion: cameraAnalysis.available
+        ? "Sit upright with shoulders relaxed and look directly towards the camera when delivering key conclusions."
+        : "Turn on your webcam during future sessions if you want real-time posture alignment and gaze tracking.",
+    },
+  };
+
   // Overall performance dimension scores (distinguish null/unavailable from 0)
   const techValues = questionEvaluations
     .map((q) => q.metrics.technicalCorrectness ?? q.score)
@@ -720,6 +854,75 @@ export function buildSessionReport(interview) {
             presentationMetricsValues.length
         )
       : null;
+
+  // Finalize communication behavioral breakdown
+  if (cameraAnalysis?.behavioralBreakdown) {
+    cameraAnalysis.behavioralBreakdown.communication = {
+      score: communicationPerformance,
+      status: communicationPerformance !== null ? "Measured" : "Unavailable",
+      indicator: "Clarity of explanations, structure and conciseness",
+      evidence: communicationPerformance !== null
+        ? `Explanation clarity averaged ${communicationPerformance}% across submitted responses.`
+        : "No verbal or written responses available to assess communication.",
+      suggestion: "Open answers with a high-level thesis before elaborating on internal mechanisms.",
+    };
+  }
+
+  // Calculate Overall Rubric Summary across questions
+  const overallRubricSummary = evalObj.overallRubricSummary || (() => {
+    let totalMarksAwarded = 0;
+    let totalMaxMarks = 0;
+    let coveredCount = 0;
+    let partiallyCoveredCount = 0;
+    let missingCount = 0;
+    let totalCriteriaCount = 0;
+    const categoryBreakdown = {};
+    const masteredCriteria = [];
+    const criteriaNeedingPractice = [];
+
+    for (const qe of questionEvaluations) {
+      if (Array.isArray(qe.criteria)) {
+        for (const c of qe.criteria) {
+          if (c.status === "Not Applicable") continue;
+          totalCriteriaCount += 1;
+          totalMarksAwarded += c.marksAwarded || 0;
+          totalMaxMarks += c.maxMarks || 0;
+
+          if (c.status === "Covered") {
+            coveredCount += 1;
+            masteredCriteria.push(c.criterionName);
+          } else if (c.status === "Partially Covered") {
+            partiallyCoveredCount += 1;
+            criteriaNeedingPractice.push(c.criterionName);
+          } else {
+            missingCount += 1;
+            criteriaNeedingPractice.push(c.criterionName);
+          }
+
+          const cat = qe.rubricName || "General Technical";
+          categoryBreakdown[cat] = categoryBreakdown[cat] || { awarded: 0, max: 0, criteriaCount: 0 };
+          categoryBreakdown[cat].awarded += c.marksAwarded || 0;
+          categoryBreakdown[cat].max += c.maxMarks || 0;
+          categoryBreakdown[cat].criteriaCount += 1;
+        }
+      }
+    }
+
+    if (totalCriteriaCount === 0) return null;
+
+    return {
+      totalMarksAwarded,
+      totalMaxMarks,
+      totalPercentage: totalMaxMarks > 0 ? Math.round((totalMarksAwarded / totalMaxMarks) * 100) : validScore || 0,
+      coveredCount,
+      partiallyCoveredCount,
+      missingCount,
+      totalCriteriaCount,
+      categoryBreakdown,
+      masteredCriteria: [...new Set(masteredCriteria)].slice(0, 6),
+      criteriaNeedingPractice: [...new Set(criteriaNeedingPractice)].slice(0, 6),
+    };
+  })();
 
   // Final AI feedback (derived strictly from persisted evaluation & question evaluations)
   const overallStrengths =
@@ -858,6 +1061,7 @@ export function buildSessionReport(interview) {
       codingPerformance,
     },
     questionEvaluations,
+    overallRubricSummary,
     codingReports,
     cameraAnalysis,
     finalAiFeedback: {
@@ -874,7 +1078,346 @@ export function buildSessionReport(interview) {
 }
 
 // ---------------------------------------------------------------------------
-// POST /api/interviews - Record a completed interview
+// Canonical Category Normalization & Question Bank Mapping
+// ---------------------------------------------------------------------------
+export function mapToCanonicalCategory(input = "") {
+  const norm = String(input || "").trim().toLowerCase();
+  if (
+    norm.includes("system design") ||
+    norm === "architecture deep-dive" ||
+    norm.includes("iii — system design") ||
+    norm === "system_design"
+  ) {
+    return "System Design";
+  }
+  if (
+    norm.includes("hr") ||
+    norm.includes("behavioral") ||
+    norm.includes("culture") ||
+    norm === "soft skills" ||
+    norm.includes("i — hr round") ||
+    norm === "culture and comms"
+  ) {
+    return "Behavioral / HR";
+  }
+  if (
+    norm.includes("dsa") ||
+    norm.includes("coding") ||
+    norm.includes("algorithm") ||
+    norm.includes("leetcode")
+  ) {
+    return "Data Structures & Algorithms";
+  }
+  if (
+    norm.includes("software") ||
+    norm.includes("technical") ||
+    norm.includes("engineering") ||
+    norm.includes("ii — software round") ||
+    norm === "technical assessment"
+  ) {
+    return "Software Engineering";
+  }
+  if (norm.includes("mcq") || norm.includes("aptitude") || norm.includes("logical")) {
+    return "Aptitude & Technical MCQ";
+  }
+  return "Software Engineering";
+}
+
+// ---------------------------------------------------------------------------
+// POST /api/interviews/session - Create an active interview session from Question Bank
+// ---------------------------------------------------------------------------
+export const createInterviewSession = async (req, res, next) => {
+  try {
+    const userId = req.user?.userId;
+    if (!userId || !mongoose.isValidObjectId(userId)) {
+      return res.status(401).json({
+        success: false,
+        message: "Valid authentication required.",
+      });
+    }
+
+    const {
+      category = "Software Engineering",
+      difficulty = "Mixed",
+      topics,
+      count = 5,
+      title,
+    } = req.body || {};
+
+    const canonicalCategory = mapToCanonicalCategory(category);
+    const requestedCount = Math.min(50, Math.max(1, parseInt(count, 10) || 5));
+    const cleanDifficulty = String(difficulty || "Mixed").trim();
+
+    // 1. Build strict MongoDB filter
+    const matchFilter = { category: canonicalCategory };
+
+    if (cleanDifficulty && !["mixed", "all"].includes(cleanDifficulty.toLowerCase())) {
+      const normDiff =
+        cleanDifficulty.charAt(0).toUpperCase() + cleanDifficulty.slice(1).toLowerCase();
+      matchFilter.difficulty = normDiff;
+    }
+
+    if (topics) {
+      const topicList = (Array.isArray(topics) ? topics : String(topics).split(","))
+        .map((t) => String(t).trim())
+        .filter(Boolean);
+      if (topicList.length > 0) {
+        matchFilter.$or = [
+          { topic: { $in: topicList.map((t) => new RegExp(escapeRegex(t), "i")) } },
+          { tags: { $in: topicList.map((t) => new RegExp(escapeRegex(t), "i")) } },
+        ];
+      }
+    }
+
+    let selectedQuestions = [];
+    const isMongoConnected = mongoose.connection.readyState === 1;
+
+    // 2. Fetch from MongoDB Question collection
+    if (isMongoConnected) {
+      if (cleanDifficulty.toLowerCase() === "mixed") {
+        const easyCount = Math.max(1, Math.floor(requestedCount * 0.3));
+        const hardCount = Math.max(1, Math.floor(requestedCount * 0.3));
+        const medCount = Math.max(1, requestedCount - easyCount - hardCount);
+
+        const [easyQs, medQs, hardQs] = await Promise.all([
+          Question.aggregate([
+            { $match: { ...matchFilter, difficulty: "Easy" } },
+            { $sample: { size: easyCount } },
+          ]),
+          Question.aggregate([
+            { $match: { ...matchFilter, difficulty: "Medium" } },
+            { $sample: { size: medCount } },
+          ]),
+          Question.aggregate([
+            { $match: { ...matchFilter, difficulty: "Hard" } },
+            { $sample: { size: hardCount } },
+          ]),
+        ]);
+
+        const combined = [...easyQs, ...medQs, ...hardQs];
+        const seenKeys = new Set();
+        for (const q of combined) {
+          if (!seenKeys.has(q.questionKey)) {
+            seenKeys.add(q.questionKey);
+            selectedQuestions.push(q);
+          }
+        }
+
+        // If mixed difficulties fell short due to category distribution, top up from the category
+        if (selectedQuestions.length < requestedCount) {
+          const excludeKeys = Array.from(seenKeys);
+          const deficit = requestedCount - selectedQuestions.length;
+          const topUp = await Question.aggregate([
+            { $match: { category: canonicalCategory, questionKey: { $nin: excludeKeys } } },
+            { $sample: { size: deficit } },
+          ]);
+          for (const q of topUp) {
+            if (!seenKeys.has(q.questionKey) && selectedQuestions.length < requestedCount) {
+              seenKeys.add(q.questionKey);
+              selectedQuestions.push(q);
+            }
+          }
+        }
+      } else {
+        selectedQuestions = await Question.aggregate([
+          { $match: matchFilter },
+          { $sample: { size: requestedCount } },
+        ]);
+      }
+    }
+
+    // 3. Fallback to local processed JSON if offline or DB query yielded nothing
+    if (selectedQuestions.length === 0) {
+      try {
+        const jsonPath = path.resolve(
+          __dirname,
+          "../../data/question-bank/processed/normalized_questions.json"
+        );
+        if (fs.existsSync(jsonPath)) {
+          const localData = JSON.parse(fs.readFileSync(jsonPath, "utf-8"));
+          let pool = localData.filter((q) => q.category === canonicalCategory);
+
+          if (cleanDifficulty && !["mixed", "all"].includes(cleanDifficulty.toLowerCase())) {
+            const normDiff =
+              cleanDifficulty.charAt(0).toUpperCase() + cleanDifficulty.slice(1).toLowerCase();
+            pool = pool.filter((q) => q.difficulty === normDiff);
+          }
+
+          if (topics) {
+            const topicList = (Array.isArray(topics) ? topics : String(topics).split(","))
+              .map((t) => t.trim().toLowerCase())
+              .filter(Boolean);
+            if (topicList.length > 0) {
+              pool = pool.filter((q) =>
+                topicList.some(
+                  (t) =>
+                    q.topic?.toLowerCase().includes(t) ||
+                    q.tags?.some((tag) => tag.toLowerCase().includes(t))
+                )
+              );
+            }
+          }
+
+          pool = [...pool].sort(() => 0.5 - Math.random());
+          selectedQuestions = pool.slice(0, requestedCount);
+        }
+      } catch (_localErr) {
+        // ignore
+      }
+    }
+
+    if (selectedQuestions.length === 0) {
+      return res.status(400).json({
+        success: false,
+        message: `No questions found matching category "${canonicalCategory}" and difficulty "${cleanDifficulty}". Please adjust your filter criteria.`,
+      });
+    }
+
+    // Deduplicate strictly
+    const uniqueQuestions = [];
+    const seenCheck = new Set();
+    for (const q of selectedQuestions) {
+      const key = q.questionKey || q.externalId || q.questionText;
+      if (!seenCheck.has(key)) {
+        seenCheck.add(key);
+        uniqueQuestions.push(q);
+      }
+    }
+
+    // 4. Build immutable snapshot for each question
+    const questionSnapshots = uniqueQuestions.map((q) => {
+      const isCurated = Boolean(q.contentQuality?.isCurated || q.source?.isCurated);
+      const isAI = q.sourceLabel === "AI GENERATED";
+      const sourceLabel = isCurated ? "PREPZO CURATED" : isAI ? "AI GENERATED" : "QUESTION BANK";
+
+      let defaultHint = "Focus on structured reasoning, operational metrics, and edge cases.";
+      if (q.starCriteria?.situation) {
+        defaultHint = `STAR Guideline: Set up the situation (${q.starCriteria.situation.slice(0, 100)}...), clarify your task, detail specific actions, and quantify measurable outcomes.`;
+      } else if (q.topic) {
+        defaultHint = `Focus on ${q.topic} architectural trade-offs, scalability bottlenecks, and failure modes.`;
+      }
+
+      return {
+        questionKey: q.questionKey,
+        externalId: q.externalId,
+        questionText: q.questionText,
+        answerText: "",
+        questionType: q.questionType || "technical",
+        category: q.category || canonicalCategory,
+        topic: q.topic || "General",
+        difficulty: q.difficulty || "Medium",
+        expectedConcepts: Array.isArray(q.expectedConcepts) ? q.expectedConcepts : [],
+        hint: q.hint || defaultHint,
+        followups:
+          Array.isArray(q.followups) && q.followups.length > 0
+            ? q.followups
+            : [
+                "How would you optimize this under extreme scale or load?",
+                "What failure boundaries and recovery mechanisms would you introduce?",
+              ],
+        sourceLabel,
+        source: q.source || { name: "Prepzo Question Bank", isCurated },
+        starCriteria: q.starCriteria || undefined,
+        sampleAnswer: q.sampleAnswer || q.answerText || undefined,
+        evaluationGuideline: q.evaluationGuideline || undefined,
+        companies: Array.isArray(q.companies) ? q.companies : [],
+        externalUrl: q.externalUrl || undefined,
+        acceptanceRate: q.acceptanceRate || undefined,
+        score: null,
+        feedback: null,
+        isSkipped: false,
+      };
+    });
+
+    const roleName =
+      canonicalCategory === "Behavioral / HR"
+        ? "HR"
+        : canonicalCategory === "System Design"
+        ? "System Design"
+        : canonicalCategory === "Data Structures & Algorithms"
+        ? "DSA"
+        : "Software";
+
+    const sessionTopics = Array.from(
+      new Set(questionSnapshots.map((q) => q.topic).filter(Boolean))
+    );
+
+    const sessionTitle = title || `${canonicalCategory} Mock Session`;
+
+    const interview = new Interview({
+      userId,
+      title: sessionTitle,
+      track: canonicalCategory,
+      category: canonicalCategory,
+      role: roleName,
+      status: "in_progress",
+      startedAt: new Date(),
+      topics: sessionTopics.length > 0 ? sessionTopics : [canonicalCategory],
+      questions: questionSnapshots,
+    });
+
+    await interview.save();
+
+    return res.status(201).json({
+      success: true,
+      message: "Interview session created successfully.",
+      sessionId: String(interview._id),
+      interviewId: String(interview._id),
+      interview: serializeInterviewSummary(
+        interview.toObject ? interview.toObject() : interview
+      ),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ---------------------------------------------------------------------------
+// GET /api/interviews/topics - Fetch distinct topics for a category
+// ---------------------------------------------------------------------------
+export const getInterviewTopics = async (req, res, next) => {
+  try {
+    const { category } = req.query;
+    const canonicalCategory = mapToCanonicalCategory(category || "Software Engineering");
+
+    const isMongoConnected = mongoose.connection.readyState === 1;
+    let topics = [];
+
+    if (isMongoConnected) {
+      topics = await Question.distinct("topic", { category: canonicalCategory });
+    }
+
+    if (!topics || topics.length === 0) {
+      try {
+        const jsonPath = path.resolve(
+          __dirname,
+          "../../data/question-bank/processed/normalized_questions.json"
+        );
+        if (fs.existsSync(jsonPath)) {
+          const localData = JSON.parse(fs.readFileSync(jsonPath, "utf-8"));
+          topics = Array.from(
+            new Set(
+              localData
+                .filter((q) => q.category === canonicalCategory && q.topic)
+                .map((q) => q.topic)
+            )
+          );
+        }
+      } catch (_err) {}
+    }
+
+    return res.status(200).json({
+      success: true,
+      category: canonicalCategory,
+      topics: (topics || []).filter(Boolean).sort(),
+    });
+  } catch (error) {
+    next(error);
+  }
+};
+
+// ---------------------------------------------------------------------------
+// POST /api/interviews - Record a completed interview (or update existing session)
 // ---------------------------------------------------------------------------
 export const recordInterview = async (req, res, next) => {
   try {
@@ -967,7 +1510,11 @@ export const recordInterview = async (req, res, next) => {
 
     const cleanRating =
       cleanScore === null
-        ? "Pending"
+        ? rating && !["Pending", "Unevaluated"].includes(rating)
+          ? rating
+          : cleanStatus === "completed"
+          ? "Not Evaluated"
+          : "Evaluation Pending"
         : rating && ["Excellent", "Good", "Average", "Poor"].includes(rating)
         ? rating
         : getRatingFromScore(cleanScore);
@@ -1089,6 +1636,10 @@ export const recordInterview = async (req, res, next) => {
         recommendations: Array.isArray(evaluation.recommendations)
           ? evaluation.recommendations.map(String)
           : [],
+        overallRubricSummary:
+          evaluation.overallRubricSummary && typeof evaluation.overallRubricSummary === "object"
+            ? evaluation.overallRubricSummary
+            : undefined,
         evaluatedBy: evaluation.evaluatedBy || "client",
         generatedAt: evaluation.generatedAt
           ? new Date(evaluation.generatedAt)
@@ -1122,10 +1673,7 @@ export const recordInterview = async (req, res, next) => {
             : undefined,
         faceVisibilityAvg:
           typeof visionMetrics.faceVisibilityAvg === "number"
-            ? Math.max(
-                0,
-                Math.min(100, Math.round(visionMetrics.faceVisibilityAvg))
-              )
+            ? Math.max(0, Math.min(100, Math.round(visionMetrics.faceVisibilityAvg)))
             : undefined,
         headOrientation:
           typeof visionMetrics.headOrientation === "string"
@@ -1135,30 +1683,69 @@ export const recordInterview = async (req, res, next) => {
           typeof visionMetrics.postureObservation === "string"
             ? visionMetrics.postureObservation.trim()
             : undefined,
+        behavioralBreakdown:
+          visionMetrics.behavioralBreakdown && typeof visionMetrics.behavioralBreakdown === "object"
+            ? visionMetrics.behavioralBreakdown
+            : undefined,
         notes:
           typeof visionMetrics.notes === "string"
             ? visionMetrics.notes.trim()
-            : "Visual presentation proxy signals based on head stability and posture alignment.",
+            : undefined,
       };
     }
 
-    const interview = await Interview.create({
-      userId,
-      title: title.trim(),
-      track: cleanTrack,
-      topics: cleanTopics.length > 0 ? cleanTopics : ["General"],
-      role: cleanRole,
-      category: cleanCategory,
-      status: cleanStatus,
-      score: cleanScore,
-      rating: cleanRating,
-      durationMinutes: cleanDuration,
-      startedAt: resolvedStartedAt,
-      completedAt: resolvedCompletedAt,
-      questions: cleanQuestions,
-      evaluation: cleanEvaluation,
-      visionMetrics: cleanVision,
-    });
+    const targetSessionId = req.body.interviewId || req.body.sessionId || req.body.id;
+    let interview = null;
+    if (targetSessionId && mongoose.isValidObjectId(targetSessionId)) {
+      interview = await Interview.findOne({ _id: targetSessionId, userId });
+    }
+
+    if (interview) {
+      if (title && title.trim()) interview.title = title.trim();
+      interview.status = cleanStatus;
+      if (cleanScore !== null) interview.score = cleanScore;
+      if (cleanRating) interview.rating = cleanRating;
+      if (cleanDuration !== null) interview.durationMinutes = cleanDuration;
+      interview.completedAt = resolvedCompletedAt || new Date();
+      if (cleanEvaluation) interview.evaluation = cleanEvaluation;
+      if (cleanVision) interview.visionMetrics = cleanVision;
+
+      // Update question answers and evaluations without losing original Question Bank metadata
+      if (Array.isArray(cleanQuestions) && cleanQuestions.length > 0) {
+        cleanQuestions.forEach((cq, idx) => {
+          if (interview.questions[idx]) {
+            const target = interview.questions[idx];
+            if (cq.answerText !== undefined) target.answerText = cq.answerText;
+            if (cq.score !== undefined) target.score = cq.score;
+            if (cq.feedback !== undefined) target.feedback = cq.feedback;
+            if (cq.isSkipped !== undefined) target.isSkipped = cq.isSkipped;
+            if (cq.aiEvaluation) target.aiEvaluation = cq.aiEvaluation;
+            if (cq.codingSubmission) target.codingSubmission = cq.codingSubmission;
+          } else {
+            interview.questions.push(cq);
+          }
+        });
+      }
+      await interview.save();
+    } else {
+      interview = await Interview.create({
+        userId,
+        title: title.trim(),
+        track: cleanTrack,
+        topics: cleanTopics.length > 0 ? cleanTopics : ["General"],
+        role: cleanRole,
+        category: cleanCategory,
+        status: cleanStatus,
+        score: cleanScore,
+        rating: cleanRating,
+        durationMinutes: cleanDuration,
+        startedAt: resolvedStartedAt,
+        completedAt: resolvedCompletedAt,
+        questions: cleanQuestions,
+        evaluation: cleanEvaluation,
+        visionMetrics: cleanVision,
+      });
+    }
 
     // Automatically evaluate achievements when a completed interview is persisted
     let unlockedAchievements = [];
@@ -1595,14 +2182,103 @@ export const evaluateAnswer = async (req, res, next) => {
         : [],
     });
 
-    const providerId = requestedProvider || DEFAULT_EVAL_PROVIDER;
-    const modelId = requestedModel || DEFAULT_EVAL_MODEL;
+    // Check if this answer was skipped or empty (handle honestly without burning LLM tokens)
+    const trimmedAnswer = String(answerText || "").trim();
+    const SKIPPED_STRINGS = new Set([
+      "",
+      "no response submitted",
+      "[no answer provided — candidate skipped this question]",
+      "skipped",
+    ]);
+    const isSkippedAnswer = SKIPPED_STRINGS.has(trimmedAnswer.toLowerCase());
+
+    if (isSkippedAnswer) {
+      const skippedDimensions = {};
+      for (const d of rubric.dimensions) {
+        skippedDimensions[d.key] = 0;
+      }
+
+      const cleanConcepts = Array.isArray(expectedConcepts)
+        ? expectedConcepts.map(String).filter(Boolean)
+        : [];
+
+      const skippedCriteria = (rubric.criteria || []).map((c) => ({
+        criterionName: c.criterionName,
+        maxMarks: c.maxMarks,
+        idealDemonstration: c.idealDemonstration,
+        candidateEvidence: "No response submitted — question was skipped.",
+        status: "Missing",
+        marksAwarded: 0,
+        improvementSuggestion: `Prepare a response addressing ${c.criterionName.toLowerCase()} for this question.`,
+      }));
+
+      const skippedEval = {
+        rubricType: rubric.id || questionType || "technical",
+        rubricName: rubric.rubricName,
+        categoryLabel: rubric.categoryLabel,
+        criteria: skippedCriteria,
+        totalAwardedMarks: 0,
+        totalApplicableMarks: 100,
+        dimensionScores: skippedDimensions,
+        overallScore: 0,
+        computedOverall: 0,
+        strengths: [],
+        improvements: [
+          cleanConcepts.length > 0
+            ? `Address this question in future practice sessions. Key concepts to cover: ${cleanConcepts.slice(0, 3).join(", ")}.`
+            : "Attempt to provide a structured response addressing core requirements and trade-offs.",
+        ],
+        missingConcepts: cleanConcepts.length > 0 ? cleanConcepts : (rubric.criteria || []).map((c) => c.criterionName),
+        suggestedApproach: "Review the required concepts and prepare a structured answer following the relevant rubric.",
+        followUpQuestion: "Would you like to review and attempt this question again?",
+        feedback: "Question was skipped or no answer was provided. Score: 0/100.",
+        isSkipped: true,
+      };
+
+      try {
+        const updatePath = `questions.${questionIndex}`;
+        await Interview.updateOne(
+          { _id: id, userId },
+          {
+            $set: {
+              [`${updatePath}.aiEvaluation`]: skippedEval,
+              [`${updatePath}.score`]: 0,
+              [`${updatePath}.feedback`]: skippedEval.feedback,
+              [`${updatePath}.questionType`]: questionType,
+              [`${updatePath}.difficulty`]: difficulty,
+              [`${updatePath}.isSkipped`]: true,
+            },
+          }
+        );
+      } catch (dbErr) {
+        console.warn("Could not persist skipped question evaluation:", dbErr.message);
+      }
+
+      return res.status(200).json({
+        success: true,
+        questionIndex,
+        evaluation: skippedEval,
+        provider: "rubric",
+        model: "skipped-handler",
+      });
+    }
+
+    const resolved = resolveEvalProviderAndModel(requestedProvider, requestedModel);
+    if (!resolved.isConfigured) {
+      return res.status(503).json({
+        success: false,
+        isNotConfigured: true,
+        providerId: resolved.providerId,
+        message:
+          "AI evaluation is not configured on this server. To enable free-tier evaluation, please add GEMINI_API_KEY to your backend .env file and restart the server.",
+      });
+    }
 
     let rawResponse;
     try {
       rawResponse = await generateAIResponse({
-        providerId,
-        modelId,
+        providerId: resolved.providerId,
+        modelId: resolved.modelId,
         messages: [
           { role: "user", content: `${systemPrompt}\n\n${userPrompt}` },
         ],
@@ -1616,7 +2292,10 @@ export const evaluateAnswer = async (req, res, next) => {
           message: aiErr.message,
         });
       }
-      throw aiErr;
+      return res.status(aiErr.statusCode || 500).json({
+        success: false,
+        message: aiErr.message || "AI evaluation provider error",
+      });
     }
 
     let parsed;
@@ -1715,6 +2394,7 @@ export const finalizeInterview = async (req, res, next) => {
       strengths: aggregate.strengths,
       improvements: aggregate.improvements,
       missingConcepts: aggregate.missingConcepts,
+      overallRubricSummary: aggregate.overallRubricSummary,
       summary: `AI-evaluated session: ${aggregate.overallScore}/100 (${aggregate.rating}). ${aggregate.strengths.length} strengths identified. ${aggregate.improvements.length} improvement areas flagged.`,
       evaluatedBy: "ai",
       generatedAt: new Date(),

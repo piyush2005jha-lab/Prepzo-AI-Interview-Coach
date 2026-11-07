@@ -8,8 +8,8 @@ export default function ChatHeader({
   currentProvider,
   currentModel,
 }) {
-  const providerLabel = currentProvider?.name || "OpenAI";
-  const modelLabel = currentModel?.name || "GPT-4o";
+  const providerLabel = currentProvider?.displayName || currentProvider?.name || "Google Gemini";
+  const modelLabel = currentModel?.name || "Gemini 3 Flash Preview";
   const isReady = Boolean(currentProvider?.isConfigured);
 
   return (

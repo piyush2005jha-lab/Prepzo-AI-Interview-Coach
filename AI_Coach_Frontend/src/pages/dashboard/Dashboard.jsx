@@ -150,7 +150,11 @@ export default function Dashboard() {
                         · {item.durationMinutes}m
                       </span>
                     </div>
-                    <b>{item.score}%</b>
+                    <b>
+                      {item.hasScore && typeof item.score === "number"
+                        ? `${item.score}%`
+                        : item.rating || "Not Evaluated"}
+                    </b>
                   </div>
                 ))}
               </div>

@@ -52,6 +52,23 @@ export default function MockReport() {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [errorStatus, setErrorStatus] = useState(null);
+  const [expandedRubrics, setExpandedRubrics] = useState({});
+
+  const toggleRubric = (questionNumber) => {
+    setExpandedRubrics((prev) => ({
+      ...prev,
+      [questionNumber]: !prev[questionNumber],
+    }));
+  };
+
+  const toggleAllRubrics = (qList) => {
+    const allExpanded = qList.every((q) => expandedRubrics[q.questionNumber]);
+    const nextState = {};
+    qList.forEach((q) => {
+      nextState[q.questionNumber] = !allExpanded;
+    });
+    setExpandedRubrics(nextState);
+  };
 
   const fetchReport = useCallback(async () => {
     const token = localStorage.getItem("token");
@@ -107,6 +124,7 @@ export default function MockReport() {
   const codingReports = report?.codingReports || [];
   const cameraAnalysis = report?.cameraAnalysis || {};
   const finalAiFeedback = report?.finalAiFeedback || {};
+  const overallRubricSummary = report?.overallRubricSummary || null;
 
   const { date: formattedDate, time: formattedTime } = formatDateTime(
     overview.completedAt || overview.startedAt
@@ -176,7 +194,7 @@ export default function MockReport() {
                 type="button"
                 className="new-mock-button"
                 onClick={() =>
-                  navigate("/interview", {
+                  navigate("/interview/setup", {
                     state: {
                       track: overview.track || overview.role || "Software",
                       round: overview.category || overview.role || "Technical Round",
@@ -483,10 +501,23 @@ export default function MockReport() {
                     <span className="report-section-tag">C</span>
                     Question-by-Question Evaluation
                   </h2>
-                  <span className="report-section-tag">
-                    {questionEvaluations.length}{" "}
-                    {questionEvaluations.length === 1 ? "QUESTION" : "QUESTIONS"}
-                  </span>
+                  <div style={{ display: "flex", alignItems: "center", gap: "8px" }}>
+                    {questionEvaluations.some((q) => q.criteria?.length > 0) && (
+                      <button
+                        type="button"
+                        className="report-rubric-expand-all-btn"
+                        onClick={() => toggleAllRubrics(questionEvaluations)}
+                      >
+                        {questionEvaluations.every((q) => expandedRubrics[q.questionNumber])
+                          ? "▲ Collapse All Rubrics"
+                          : "▼ Expand All Rubrics"}
+                      </button>
+                    )}
+                    <span className="report-section-tag">
+                      {questionEvaluations.length}{" "}
+                      {questionEvaluations.length === 1 ? "QUESTION" : "QUESTIONS"}
+                    </span>
+                  </div>
                 </div>
 
                 {questionEvaluations.length === 0 ? (
@@ -734,6 +765,134 @@ export default function MockReport() {
                                 </div>
                               </div>
                             )}
+
+                            {/* Question-Specific Evidence-Based Evaluation Rubric */}
+                            {Array.isArray(q.criteria) && q.criteria.length > 0 && (
+                              <div className="report-rubric-wrap">
+                                <div
+                                  className="report-rubric-toggle-bar"
+                                  onClick={() => toggleRubric(q.questionNumber)}
+                                  role="button"
+                                  tabIndex={0}
+                                  onKeyDown={(e) => {
+                                    if (e.key === "Enter" || e.key === " ") {
+                                      e.preventDefault();
+                                      toggleRubric(q.questionNumber);
+                                    }
+                                  }}
+                                  aria-expanded={Boolean(expandedRubrics[q.questionNumber])}
+                                >
+                                  <div className="report-rubric-toggle-left">
+                                    <span className="report-rubric-icon">📋</span>
+                                    <div className="report-rubric-titles-col">
+                                      <span className="report-rubric-title">
+                                        {q.rubricName || "Question Evaluation Rubric"}
+                                      </span>
+                                      <div className="report-rubric-coverage-pills">
+                                        <span className="report-rubric-mini-pill covered">
+                                          ✓ {q.criteria.filter((c) => c.status === "Covered").length} Covered
+                                        </span>
+                                        <span className="report-rubric-mini-pill partial">
+                                          ◐ {q.criteria.filter((c) => c.status === "Partially Covered").length} Partial
+                                        </span>
+                                        <span className="report-rubric-mini-pill missing">
+                                          ✗ {q.criteria.filter((c) => c.status === "Missing").length} Missing
+                                        </span>
+                                      </div>
+                                    </div>
+                                  </div>
+
+                                  <div className="report-rubric-toggle-right">
+                                    <span className="report-rubric-marks-pill">
+                                      {q.totalAwardedMarks ?? q.criteria.reduce((s, c) => s + (c.marksAwarded || 0), 0)} /{" "}
+                                      {q.totalApplicableMarks ?? q.criteria.reduce((s, c) => s + (c.status !== "Not Applicable" ? c.maxMarks || 0 : 0), 0)}{" "}
+                                      Marks
+                                    </span>
+                                    <span className="report-rubric-toggle-chevron">
+                                      {expandedRubrics[q.questionNumber] ? "▲ Hide Rubric" : "▼ Expand Rubric"}
+                                    </span>
+                                  </div>
+                                </div>
+
+                                {expandedRubrics[q.questionNumber] && (
+                                  <div className="report-rubric-body">
+                                    <div className="report-rubric-body-notice">
+                                      Evidence-Based Rubric: Question score is calculated strictly as{" "}
+                                      <strong>(Marks Awarded / Applicable Max Marks) × 100</strong>. Marks are awarded solely on factual evidence presented in the candidate&apos;s answer.
+                                    </div>
+
+                                    <div className="report-criteria-list">
+                                      {q.criteria.map((crit, cIdx) => {
+                                        const statusClass = String(crit.status || "")
+                                          .toLowerCase()
+                                          .replace(/\s+/g, "-");
+                                        return (
+                                          <div
+                                            className={`report-criterion-card ${statusClass}`}
+                                            key={`q-${q.questionNumber}-crit-${cIdx}`}
+                                          >
+                                            <div className="report-criterion-header">
+                                              <div className="report-criterion-header-left">
+                                                <span className="report-criterion-index">
+                                                  CRITERION {cIdx + 1}
+                                                </span>
+                                                <span className="report-criterion-name">
+                                                  {crit.criterionName}
+                                                </span>
+                                              </div>
+
+                                              <div className="report-criterion-header-right">
+                                                <span
+                                                  className={`report-criterion-status-tag ${statusClass}`}
+                                                >
+                                                  {crit.status}
+                                                </span>
+                                                <span className="report-criterion-marks-badge">
+                                                  {crit.marksAwarded ?? 0} / {crit.maxMarks} Marks
+                                                </span>
+                                              </div>
+                                            </div>
+
+                                            <div className="report-criterion-content">
+                                              <div className="report-criterion-row">
+                                                <span className="report-criterion-label">
+                                                  WHAT AN IDEAL ANSWER DEMONSTRATES:
+                                                </span>
+                                                <div className="report-criterion-desc">
+                                                  {crit.idealDemonstration}
+                                                </div>
+                                              </div>
+
+                                              <div className="report-criterion-row evidence-row">
+                                                <span className="report-criterion-label">
+                                                  CANDIDATE&apos;S ACTUAL OBSERVED EVIDENCE:
+                                                </span>
+                                                <div className="report-criterion-desc evidence-text">
+                                                  {crit.candidateEvidence
+                                                    ? `“${crit.candidateEvidence}”`
+                                                    : "No factual evidence found in submitted response."}
+                                                </div>
+                                              </div>
+
+                                              {crit.improvementSuggestion && (
+                                                <div className="report-criterion-row suggestion-row">
+                                                  <span className="report-criterion-label">
+                                                    SPECIFIC IMPROVEMENT SUGGESTION:
+                                                  </span>
+                                                  <div className="report-criterion-desc suggestion-text">
+                                                    {crit.improvementSuggestion}
+                                                  </div>
+                                                </div>
+                                              )}
+                                            </div>
+                                          </div>
+                                        );
+                                      })}
+                                    </div>
+                                  </div>
+                                )}
+                              </div>
+                            )}
                           </div>
                         </div>
                       );
@@ -965,6 +1124,84 @@ export default function MockReport() {
                     </div>
                   </div>
                 )}
+
+                {/* Behavioral Evaluation Breakdown (Visibility, Confidence, Communication, Body Language) */}
+                {cameraAnalysis.behavioralBreakdown && (
+                  <div className="report-behavioral-section">
+                    <div className="report-eyebrow" style={{ marginTop: "18px", marginBottom: "10px" }}>
+                      BEHAVIORAL EVALUATION (MEASURED INDICATORS & EVIDENCE)
+                    </div>
+                    <div className="report-behavioral-grid">
+                      {Object.entries({
+                        Visibility: cameraAnalysis.behavioralBreakdown.visibility,
+                        Confidence: cameraAnalysis.behavioralBreakdown.confidence,
+                        Communication: cameraAnalysis.behavioralBreakdown.communication,
+                        "Body Language": cameraAnalysis.behavioralBreakdown.bodyLanguage,
+                      }).map(([catLabel, b]) => {
+                        if (!b) return null;
+                        const isUnavailable =
+                          !b.status ||
+                          b.status.toLowerCase().includes("unavailable");
+                        return (
+                          <div
+                            className={`report-behavioral-card ${
+                              isUnavailable ? "unavailable" : ""
+                            }`}
+                            key={catLabel}
+                          >
+                            <div className="report-behavioral-header">
+                              <span className="report-behavioral-name">
+                                {catLabel}
+                              </span>
+                              <span
+                                className={`report-badge ${
+                                  isUnavailable
+                                    ? "muted"
+                                    : b.score !== null && b.score >= 70
+                                    ? "good"
+                                    : "average"
+                                }`}
+                              >
+                                {b.status}
+                              </span>
+                            </div>
+
+                            <div className="report-behavioral-score">
+                              {b.score !== null ? `${b.score}%` : "—"}
+                            </div>
+
+                            <div className="report-behavioral-item">
+                              <span className="report-meta-label">
+                                MEASURABLE INDICATOR
+                              </span>
+                              <span className="report-behavioral-desc">
+                                {b.indicator}
+                              </span>
+                            </div>
+
+                            <div className="report-behavioral-item">
+                              <span className="report-meta-label">
+                                OBSERVED EVIDENCE
+                              </span>
+                              <p className="report-behavioral-evidence">
+                                {b.evidence}
+                              </p>
+                            </div>
+
+                            <div className="report-behavioral-item">
+                              <span className="report-meta-label">
+                                IMPROVEMENT SUGGESTION
+                              </span>
+                              <p className="report-behavioral-suggestion">
+                                {b.suggestion}
+                              </p>
+                            </div>
+                          </div>
+                        );
+                      })}
+                    </div>
+                  </div>
+                )}
               </div>
 
               {/* =========================================================
@@ -1101,7 +1338,7 @@ export default function MockReport() {
                           type="button"
                           className="new-mock-button"
                           onClick={() =>
-                            navigate("/interview", {
+                            navigate("/interview/setup", {
                               state: {
                                 track:
                                   finalAiFeedback.recommendedNextMock.track,
@@ -1119,6 +1356,148 @@ export default function MockReport() {
                   </div>
                 )}
               </div>
+
+              {/* =========================================================
+                  SECTION G — OVERALL RUBRIC SUMMARY
+              ========================================================= */}
+              {overallRubricSummary && (
+                <div className="report-section">
+                  <div className="report-section-header">
+                    <h2 className="report-section-title">
+                      <span className="report-section-tag">G</span>
+                      Overall Rubric Summary & Topic Breakdown
+                    </h2>
+                    <span className="report-section-tag">
+                      {overallRubricSummary.totalMarksAwarded} / {overallRubricSummary.totalMaxMarks} MARKS ({overallRubricSummary.totalPercentage}%)
+                    </span>
+                  </div>
+
+                  <div className="report-overall-rubric-card">
+                    <div className="report-rubric-hero-row">
+                      <div className="report-rubric-hero-stat">
+                        <span className="report-eyebrow">TOTAL MARKS EARNED</span>
+                        <div className="report-rubric-hero-val">
+                          {overallRubricSummary.totalMarksAwarded}{" "}
+                          <span className="report-rubric-hero-max">
+                            / {overallRubricSummary.totalMaxMarks}
+                          </span>
+                        </div>
+                        <span className="report-rubric-hero-sub">
+                          {overallRubricSummary.totalPercentage}% Rubric Mastery
+                        </span>
+                      </div>
+
+                      <div className="report-rubric-counts-grid">
+                        <div className="report-rubric-count-item covered">
+                          <span className="report-rubric-count-val">
+                            {overallRubricSummary.coveredCount}
+                          </span>
+                          <span className="report-rubric-count-lbl">
+                            Criteria Covered
+                          </span>
+                        </div>
+                        <div className="report-rubric-count-item partial">
+                          <span className="report-rubric-count-val">
+                            {overallRubricSummary.partiallyCoveredCount}
+                          </span>
+                          <span className="report-rubric-count-lbl">
+                            Partially Covered
+                          </span>
+                        </div>
+                        <div className="report-rubric-count-item missing">
+                          <span className="report-rubric-count-val">
+                            {overallRubricSummary.missingCount}
+                          </span>
+                          <span className="report-rubric-count-lbl">
+                            Missing Criteria
+                          </span>
+                        </div>
+                        <div className="report-rubric-count-item total">
+                          <span className="report-rubric-count-val">
+                            {overallRubricSummary.totalCriteriaCount}
+                          </span>
+                          <span className="report-rubric-count-lbl">
+                            Total Evaluated
+                          </span>
+                        </div>
+                      </div>
+                    </div>
+
+                    {/* Category Breakdown */}
+                    {overallRubricSummary.categoryBreakdown &&
+                      Object.keys(overallRubricSummary.categoryBreakdown).length > 0 && (
+                        <div className="report-category-breakdown-section">
+                          <div className="report-eyebrow">
+                            QUESTION CATEGORY PERFORMANCE
+                          </div>
+                          <div className="report-category-grid">
+                            {Object.entries(overallRubricSummary.categoryBreakdown).map(
+                              ([catName, stats]) => {
+                                const catPercent =
+                                  stats.max > 0
+                                    ? Math.round((stats.awarded / stats.max) * 100)
+                                    : 0;
+                                return (
+                                  <div className="report-category-card" key={catName}>
+                                    <div className="report-category-header">
+                                      <span className="report-category-name">
+                                        {catName}
+                                      </span>
+                                      <span className="report-category-score">
+                                        {stats.awarded} / {stats.max} pts ({catPercent}%)
+                                      </span>
+                                    </div>
+                                    <div className="report-category-bar">
+                                      <div
+                                        className="report-category-fill"
+                                        style={{
+                                          width: `${Math.min(100, Math.max(0, catPercent))}%`,
+                                        }}
+                                      />
+                                    </div>
+                                    <span className="report-category-count-sub">
+                                      {stats.criteriaCount}{" "}
+                                      {stats.criteriaCount === 1 ? "criterion" : "criteria"} evaluated
+                                    </span>
+                                  </div>
+                                );
+                              }
+                            )}
+                          </div>
+                        </div>
+                      )}
+
+                    {/* Mastered vs Criteria Needing Practice */}
+                    <div className="report-q-lists-grid" style={{ marginTop: "18px" }}>
+                      {overallRubricSummary.masteredCriteria?.length > 0 && (
+                        <div className="report-list-box strengths">
+                          <div className="report-list-title">
+                            MASTERED CRITERIA & DEMONSTRATED SKILLS
+                          </div>
+                          <ul>
+                            {overallRubricSummary.masteredCriteria.map((m, i) => (
+                              <li key={i}>{m}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+
+                      {overallRubricSummary.criteriaNeedingPractice?.length > 0 && (
+                        <div className="report-list-box mistakes">
+                          <div className="report-list-title">
+                            CRITERIA NEEDING REINFORCEMENT & PRACTICE
+                          </div>
+                          <ul>
+                            {overallRubricSummary.criteriaNeedingPractice.map((p, i) => (
+                              <li key={i}>{p}</li>
+                            ))}
+                          </ul>
+                        </div>
+                      )}
+                    </div>
+                  </div>
+                </div>
+              )}
             </>
           )}
         </section>

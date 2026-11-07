@@ -337,3 +337,107 @@
 
 
 }
+
+
+/* ACCURATE QUESTION BANK & METADATA BADGES */
+.iv-source-badge,
+.iv-ai-badge{
+  font-size:10px;
+  letter-spacing:1px;
+  text-transform:uppercase;
+  padding:4px 10px;
+  border-radius:100px;
+  font-weight:700;
+  display:inline-flex;
+  align-items:center;
+}
+
+.iv-badge-curated{
+  color:#0B0B0D;
+  background:linear-gradient(120deg, #C89B3C, #E4C778);
+  box-shadow:0 0 12px rgba(200, 155, 60, 0.35);
+}
+
+.iv-badge-qb{
+  color:#E4C778;
+  background:rgba(200, 155, 60, 0.12);
+  border:1px solid rgba(200, 155, 60, 0.4);
+}
+
+.iv-badge-ai{
+  color:#C4B5FD;
+  background:rgba(138, 92, 246, 0.15);
+  border:1px solid rgba(138, 92, 246, 0.4);
+}
+
+.iv-diff-badge{
+  font-size:10px;
+  letter-spacing:0.6px;
+  text-transform:uppercase;
+  padding:3px 9px;
+  border-radius:100px;
+  font-weight:600;
+}
+
+.iv-diff-easy{
+  color:#4ADE80;
+  background:rgba(34, 197, 94, 0.12);
+  border:1px solid rgba(34, 197, 94, 0.35);
+}
+
+.iv-diff-medium{
+  color:#FBBF24;
+  background:rgba(245, 158, 11, 0.12);
+  border:1px solid rgba(245, 158, 11, 0.35);
+}
+
+.iv-diff-hard{
+  color:#F87171;
+  background:rgba(239, 68, 68, 0.12);
+  border:1px solid rgba(239, 68, 68, 0.35);
+}
+
+.iv-meta-pill{
+  font-size:11px;
+  padding:3px 10px;
+  border-radius:8px;
+  background:rgba(255, 255, 255, 0.05);
+  border:1px solid rgba(255, 255, 255, 0.1);
+  color:rgba(255, 255, 255, 0.7);
+  white-space:nowrap;
+  max-width:180px;
+  overflow:hidden;
+  text-overflow:ellipsis;
+}
+
+.iv-companies-row{
+  display:flex;
+  align-items:center;
+  gap:8px;
+  margin-top:-14px;
+  margin-bottom:20px;
+  flex-wrap:wrap;
+}
+
+.iv-companies-label{
+  font-size:11px;
+  text-transform:uppercase;
+  letter-spacing:0.8px;
+  color:rgba(255, 255, 255, 0.4);
+  font-weight:600;
+}
+
+.iv-company-pill{
+  font-size:11px;
+  text-transform:capitalize;
+  padding:2px 8px;
+  border-radius:6px;
+  background:rgba(255, 255, 255, 0.04);
+  border:1px solid rgba(255, 255, 255, 0.08);
+  color:rgba(255, 255, 255, 0.65);
+}
+
+.iv-company-more{
+  font-size:11px;
+  color:var(--iv-gold);
+}

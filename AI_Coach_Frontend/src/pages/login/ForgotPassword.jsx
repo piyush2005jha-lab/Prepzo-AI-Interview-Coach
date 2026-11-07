@@ -66,7 +66,9 @@ export default function ForgotPassword() {
       <section className="reset-card">
         <Link to="/login" className="reset-back"><ArrowLeft size={16} /> Back to sign in</Link>
         <div className="reset-icon"><Icon size={25} /></div>
-        <div className="reset-brand"><span className="reset-brand-mark">✦</span> Prepzo</div>
+        <Link to="/" className="reset-brand" aria-label="Prepzo Home">
+          <span className="reset-brand-mark">P</span> Prepzo
+        </Link>
         <h1>{title}</h1>
         <p className="reset-subtitle">{subtitle}</p>
 

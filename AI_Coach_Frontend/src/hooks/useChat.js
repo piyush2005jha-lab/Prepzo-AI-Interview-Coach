@@ -6,6 +6,19 @@ const nextId = () => `msg_${Date.now()}_${idCounter++}`;
 
 export const DEFAULT_PROVIDERS = [
   {
+    id: "gemini",
+    name: "Google Gemini",
+    displayName: "Google Gemini (Free Tier)",
+    description: "Official Google Gemini models with generous free-tier quotas for interview coaching & DSA",
+    isConfigured: false,
+    defaultModel: "gemini-3-flash-preview",
+    models: [
+      { id: "gemini-3-flash-preview", name: "Gemini 3 Flash Preview", description: "Latest fast model eligible for Gemini API free tier", category: "Free Tier Recommended" },
+      { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash Lite", description: "Ultra-low latency model with high free-tier rate limits", category: "Free Tier Fast" },
+      { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", description: "High-intelligence flagship Gemini model for deep DSA & architecture", category: "Free Tier Flagship" },
+    ],
+  },
+  {
     id: "openai",
     name: "OpenAI",
     displayName: "OpenAI (ChatGPT)",
@@ -103,11 +116,31 @@ export function useChat() {
   const [loadingProviders, setLoadingProviders] = useState(true);
 
   const [selectedProvider, setSelectedProviderState] = useState(() => {
-    return localStorage.getItem("prepzo_ai_provider") || "openai";
+    const explicitlyChosen = localStorage.getItem("prepzo_ai_user_selected") === "true";
+    const stored = localStorage.getItem("prepzo_ai_provider");
+    // Migration: automatically default existing sessions to "gemini" unless user explicitly selected another provider
+    if (!explicitlyChosen || (stored === "openai" && !explicitlyChosen)) {
+      localStorage.setItem("prepzo_ai_provider", "gemini");
+      return "gemini";
+    }
+    return stored || "gemini";
   });
 
   const [selectedModel, setSelectedModelState] = useState(() => {
-    return localStorage.getItem("prepzo_ai_model") || "gpt-4o";
+    const explicitlyChosen = localStorage.getItem("prepzo_ai_user_selected") === "true";
+    const storedModel = localStorage.getItem("prepzo_ai_model");
+    if (
+      !explicitlyChosen ||
+      !storedModel ||
+      storedModel.includes("2.5") ||
+      storedModel.includes("2.0") ||
+      storedModel.includes("1.5") ||
+      storedModel === "gpt-4o"
+    ) {
+      localStorage.setItem("prepzo_ai_model", "gemini-3-flash-preview");
+      return "gemini-3-flash-preview";
+    }
+    return storedModel || "gemini-3-flash-preview";
   });
 
   const [conversations, setConversations] = useState([
@@ -129,17 +162,23 @@ export function useChat() {
       if (res?.success && Array.isArray(res.providers)) {
         setProviders(res.providers);
 
-        // If currently selected provider is not in list, fallback
+        const explicitlyChosen = localStorage.getItem("prepzo_ai_user_selected") === "true";
         const currentP = res.providers.find((p) => p.id === selectedProvider);
-        if (!currentP) {
-          const fallback = res.defaultProvider || res.providers[0]?.id || "openai";
+        const shouldSwitchToDefault =
+          !currentP ||
+          (!explicitlyChosen && res.defaultProvider && res.defaultProvider !== selectedProvider) ||
+          (!currentP.isConfigured && res.defaultProvider && res.defaultProvider !== selectedProvider);
+
+        if (shouldSwitchToDefault) {
+          const fallback = res.defaultProvider || res.providers[0]?.id || "gemini";
           setSelectedProviderState(fallback);
           localStorage.setItem("prepzo_ai_provider", fallback);
 
           const fallbackP = res.providers.find((p) => p.id === fallback);
           if (fallbackP) {
-            setSelectedModelState(fallbackP.defaultModel);
-            localStorage.setItem("prepzo_ai_model", fallbackP.defaultModel);
+            const targetModel = res.defaultModel || fallbackP.defaultModel || fallbackP.models[0]?.id;
+            setSelectedModelState(targetModel);
+            localStorage.setItem("prepzo_ai_model", targetModel);
           }
         }
       }
@@ -165,6 +204,7 @@ export function useChat() {
 
       setSelectedProviderState(p.id);
       localStorage.setItem("prepzo_ai_provider", p.id);
+      localStorage.setItem("prepzo_ai_user_selected", "true");
 
       const newModel = p.defaultModel || p.models[0]?.id;
       if (newModel) {
@@ -178,6 +218,7 @@ export function useChat() {
   const setModel = useCallback((modelId) => {
     setSelectedModelState(modelId);
     localStorage.setItem("prepzo_ai_model", modelId);
+    localStorage.setItem("prepzo_ai_user_selected", "true");
   }, []);
 
   const active =
@@ -283,18 +324,28 @@ export function useChat() {
         } else {
           const errMsg = err.message || "Failed to generate AI response.";
           const isNotConfigured = err.data?.isNotConfigured || errMsg.includes("not configured");
+          const isQuota =
+            err.data?.isQuotaError ||
+            errMsg.includes("quota") ||
+            errMsg.includes("rate limit") ||
+            errMsg.includes("credit_balance_exhausted");
 
           updateActive((c) => {
             const msgs = [...c.messages];
             const last = msgs[msgs.length - 1];
             if (last && last.role === "assistant") {
+              let helpfulText = `**Error:** ${errMsg}\n\nPlease try again or select a different model in settings.`;
+              if (isNotConfigured) {
+                helpfulText = `**${currentProviderObj.displayName} is not configured.**\n\nTo use this provider, please add \`${
+                  currentProviderObj.id.toUpperCase()
+                }_API_KEY\` to your backend \`.env\` file and restart the server.\n\nYou can click the settings icon above to choose another AI provider.`;
+              } else if (isQuota && selectedProvider === "openai") {
+                helpfulText = `**OpenAI rate limit or quota exceeded.**\n\nYour OpenAI account credit balance is exhausted. Google Gemini Free Tier is available and configured on Prepzo. Click the settings icon above to select **Google Gemini (Free Tier)** to continue interview prep without interruption.`;
+              }
+
               msgs[msgs.length - 1] = {
                 ...last,
-                content: isNotConfigured
-                  ? `**${currentProviderObj.displayName} is not configured.**\n\nTo use this provider, please add \`${
-                      currentProviderObj.id.toUpperCase()
-                    }_API_KEY\` to your backend \`.env\` file and restart the server.\n\nYou can also click the settings icon above to choose another AI provider.`
-                  : `**Error:** ${errMsg}\n\nPlease try again or select a different model in settings.`,
+                content: helpfulText,
                 isError: true,
                 isNotConfigured,
               };

@@ -1,93 +1,26 @@
 import { useState, useCallback, useEffect, useRef } from "react";
-import { motion } from "framer-motion";
-import { Link, useNavigate } from "react-router-dom";
-
-import RobotScene from "../../components/login/RobotScene.jsx";
-import FloatingParticles from "../../components/login/FloatingParticles.jsx";
-import BackgroundGlow from "../../components/login/BackgroundGlow.jsx";
+import { Link, useNavigate, useLocation } from "react-router-dom";
+import { Mail, Lock, Eye, EyeOff, AlertCircle } from "lucide-react";
+import AuthVisualPanel from "./AuthVisualPanel.jsx";
 import { apiRequest } from "../../services/api.js";
-
+import { getIntendedDestination, isUserAuthenticated } from "../../utils/navigation.js";
 import "./Login.css";
-
-
-const pageVariants = {
-  hidden: { opacity: 0 },
-
-  visible: {
-    opacity: 1,
-
-    transition: {
-      duration: 0.6,
-      ease: [0.22, 1, 0.36, 1],
-      when: "beforeChildren",
-      staggerChildren: 0.08,
-    },
-  },
-};
-
-
-const itemVariants = {
-  hidden: {
-    opacity: 0,
-    y: 18,
-  },
-
-  visible: {
-    opacity: 1,
-    y: 0,
-
-    transition: {
-      duration: 0.55,
-      ease: [0.22, 1, 0.36, 1],
-    },
-  },
-};
-
-
-const cardVariants = {
-  hidden: {
-    opacity: 0,
-    x: 48,
-    scale: 0.97,
-  },
-
-  visible: {
-    opacity: 1,
-    x: 0,
-    scale: 1,
-
-    transition: {
-      duration: 0.75,
-      ease: [0.16, 1, 0.3, 1],
-      delay: 0.15,
-    },
-  },
-};
-
 
 function GoogleIcon() {
   return (
-    <svg
-      width="18"
-      height="18"
-      viewBox="0 0 18 18"
-      aria-hidden="true"
-    >
+    <svg width="18" height="18" viewBox="0 0 18 18" aria-hidden="true">
       <path
         fill="#4285F4"
         d="M17.64 9.2c0-.637-.057-1.251-.164-1.84H9v3.481h4.844a4.14 4.14 0 0 1-1.796 2.716v2.259h2.908c1.702-1.567 2.684-3.875 2.684-6.616Z"
       />
-
       <path
         fill="#34A853"
         d="M9 18c2.43 0 4.467-.806 5.956-2.184l-2.908-2.259c-.806.54-1.837.86-3.048.86-2.344 0-4.328-1.583-5.036-3.71H.957v2.332A8.997 8.997 0 0 0 9 18Z"
       />
-
       <path
         fill="#FBBC05"
         d="M3.964 10.707A5.41 5.41 0 0 1 3.68 9c0-.593.102-1.17.284-1.707V4.961H.957A8.997 8.997 0 0 0 0 9c0 1.452.348 2.826.957 4.039l3.007-2.332Z"
       />
-
       <path
         fill="#EA4335"
         d="M9 3.58c1.321 0 2.508.454 3.44 1.345l2.582-2.58C13.463.891 11.426 0 9 0A8.997 8.997 0 0 0 .957 4.961L3.964 7.293C4.672 5.167 6.656 3.58 9 3.58Z"
@@ -96,46 +29,110 @@ function GoogleIcon() {
   );
 }
 
-
 export default function Login() {
-
   const navigate = useNavigate();
+  const location = useLocation();
 
-  const [form, setForm] = useState({
-    email: "",
-    password: "",
-  });
-
+  const [email, setEmail] = useState("");
+  const [password, setPassword] = useState("");
+  const [rememberMe, setRememberMe] = useState(false);
   const [showPassword, setShowPassword] = useState(false);
-
   const [isSubmitting, setIsSubmitting] = useState(false);
-
-  const [focusedField, setFocusedField] = useState(null);
-
   const [error, setError] = useState("");
+
   const googleButtonRef = useRef(null);
 
-  const saveSession = useCallback((data) => {
-    localStorage.setItem("token", data.token);
-    localStorage.setItem("isLoggedIn", "true");
-    localStorage.setItem("user", JSON.stringify(data.user));
-    navigate("/dashboard", { replace: true });
-  }, [navigate]);
+  const saveSession = useCallback(
+    (data) => {
+      localStorage.setItem("token", data.token);
+      localStorage.setItem("isLoggedIn", "true");
+      localStorage.setItem("user", JSON.stringify(data.user));
 
+      if (rememberMe && email) {
+        localStorage.setItem("prepzo_remember_email", email.trim());
+      } else {
+        localStorage.removeItem("prepzo_remember_email");
+      }
+
+      const target = getIntendedDestination(location, "/interview/setup");
+      navigate(target, { replace: true });
+    },
+    [email, location, navigate, rememberMe]
+  );
+
+  // Redirect if already authenticated and handle initial load/params
+  useEffect(() => {
+    document.title = "Sign In — Prepzo";
+
+    // If user is already authenticated and has a valid token, redirect directly without loop
+    if (isUserAuthenticated()) {
+      const target = getIntendedDestination(location, "/interview/setup");
+      navigate(target, { replace: true });
+      return;
+    }
+
+    try {
+      const savedEmail = localStorage.getItem("prepzo_remember_email");
+      if (savedEmail) {
+        setEmail(savedEmail);
+        setRememberMe(true);
+      }
+    } catch {
+      // Ignore storage errors
+    }
+
+    // Check for redirect callback params (?token=... or ?error=...)
+    try {
+      const params = new URLSearchParams(location.search);
+      const token = params.get("token");
+      const userParam = params.get("user");
+      const errorParam = params.get("error");
+
+      if (errorParam) {
+        setError(decodeURIComponent(errorParam));
+      } else if (token) {
+        let parsedUser = null;
+        try {
+          if (userParam) parsedUser = JSON.parse(decodeURIComponent(userParam));
+        } catch {
+          // Fallback
+        }
+        saveSession({
+          token,
+          user: parsedUser || {
+            name: "Prepzo Member",
+            email: "google-user@prepzo.com",
+          },
+        });
+      }
+    } catch (err) {
+      console.error("Error processing URL auth params:", err);
+    }
+  }, [location.search, saveSession]);
+
+  // Google OAuth Client Initialization
   useEffect(() => {
     const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
-    if (!clientId || !googleButtonRef.current) return undefined;
+    if (!clientId || clientId.includes("your_google_oauth")) return undefined;
+
     let cancelled = false;
+
     const renderGoogleButton = () => {
       if (cancelled || !window.google?.accounts?.id || !googleButtonRef.current) return;
+
       window.google.accounts.id.initialize({
         client_id: clientId,
         callback: async ({ credential }) => {
           setError("");
           setIsSubmitting(true);
           try {
-            const data = await apiRequest("/auth/google", { method: "POST", body: { credential } });
-            if (!data?.success || !data?.token || !data?.user) throw new Error(data?.message || "Google sign-in failed.");
+            const data = await apiRequest("/auth/google", {
+              method: "POST",
+              body: { credential },
+            });
+            if (!data?.success || !data?.token || !data?.user) {
+              throw new Error(data?.message || "Google sign-in failed.");
+            }
             saveSession(data);
           } catch (googleError) {
             setError(googleError.message || "Google sign-in failed. Please try again.");
@@ -144,13 +141,20 @@ export default function Login() {
           }
         },
       });
+
       googleButtonRef.current.innerHTML = "";
       window.google.accounts.id.renderButton(googleButtonRef.current, {
-        theme: "filled_black", size: "large", shape: "rectangular", text: "continue_with", width: Math.max(220, Math.min(googleButtonRef.current.clientWidth || 320, 420)),
+        theme: "filled_black",
+        size: "large",
+        shape: "rectangular",
+        text: "continue_with",
+        width: Math.max(260, Math.min(googleButtonRef.current.clientWidth || 360, 420)),
       });
     };
-    if (window.google?.accounts?.id) renderGoogleButton();
-    else {
+
+    if (window.google?.accounts?.id) {
+      renderGoogleButton();
+    } else {
       let script = document.querySelector("script[data-google-identity]");
       if (!script) {
         script = document.createElement("script");
@@ -160,598 +164,238 @@ export default function Login() {
         script.dataset.googleIdentity = "true";
         script.onload = renderGoogleButton;
         document.head.appendChild(script);
-      } else script.addEventListener("load", renderGoogleButton, { once: true });
+      } else {
+        script.addEventListener("load", renderGoogleButton, { once: true });
+      }
     }
-    return () => { cancelled = true; };
+
+    return () => {
+      cancelled = true;
+    };
   }, [saveSession]);
 
+  const handleSubmit = async (e) => {
+    e.preventDefault();
 
-  const handleChange = useCallback(
-    (field) => (event) => {
+    const cleanEmail = email.trim();
+    if (!cleanEmail || !password) {
+      setError("Please enter both your email and password.");
+      return;
+    }
 
-      setForm((prev) => ({
-        ...prev,
-        [field]: event.target.value,
-      }));
+    setIsSubmitting(true);
+    setError("");
 
-      if (error) {
-        setError("");
-      }
-    },
+    try {
+      const data = await apiRequest("/auth/login", {
+        method: "POST",
+        body: {
+          email: cleanEmail,
+          password,
+        },
+      });
 
-    [error]
-  );
-
-
-  // =========================
-  // REAL BACKEND LOGIN
-  // =========================
-
-  const handleSubmit = useCallback(
-    async (event) => {
-
-      event.preventDefault();
-
-
-      // Empty fields validation
-      if (!form.email || !form.password) {
-
-        setError(
-          "Enter both your email and password to continue."
-        );
-
+      if (!data?.success || !data?.token || !data?.user) {
+        setError(data?.message || "Invalid email or password.");
         return;
       }
 
+      saveSession(data);
+    } catch (err) {
+      setError(err.message || "Unable to connect to the server. Please try again.");
+    } finally {
+      setIsSubmitting(false);
+    }
+  };
 
-      setIsSubmitting(true);
+  const handleGoogleFallbackClick = () => {
+    const clientId = import.meta.env.VITE_GOOGLE_CLIENT_ID;
+    if (!clientId || clientId.includes("your_google_oauth")) {
+      setError(
+        "Google Sign-In is not configured yet. Please configure GOOGLE_CLIENT_ID in your backend .env and VITE_GOOGLE_CLIENT_ID in your frontend .env from Google Cloud Console."
+      );
+      return;
+    }
+    const target = getIntendedDestination(location, "/interview/setup");
+    const backendUrl = (import.meta.env.VITE_API_BASE_URL || "http://localhost:5000/api").replace(/\/+$/, "");
+    const redirectQuery = `?redirect=${encodeURIComponent(target)}`;
 
-      setError("");
-
-
-      try {
-
-        const data = await apiRequest("/auth/login", {
-          method: "POST",
-          body: { email: form.email.trim(), password: form.password },
-        });
-        if (!data?.success || !data?.token || !data?.user) {
-          setError(data?.message || "Invalid email or password.");
-          return;
+    if (window.google?.accounts?.id) {
+      window.google.accounts.id.prompt((notification) => {
+        if (notification.isNotDisplayed() || notification.isSkippedMoment()) {
+          // Fallback to server-side Google OAuth redirect if prompt is blocked or skipped
+          window.location.href = `${backendUrl}/auth/google${redirectQuery}`;
         }
-        saveSession(data);
-
-      } catch (error) {
-
-        console.error(
-          "Login request failed:",
-          error
-        );
-
-        setError(
-          error.message || "Unable to connect to server. Please try again."
-        );
-
-      } finally {
-
-        setIsSubmitting(false);
-      }
-
-    },
-
-    [form, saveSession]
-  );
-
+      });
+    } else {
+      window.location.href = `${backendUrl}/auth/google${redirectQuery}`;
+    }
+  };
 
   return (
-    <motion.main
-      className="login-page"
-      variants={pageVariants}
-      initial="hidden"
-      animate="visible"
-    >
-
-      <BackgroundGlow />
-
-      <FloatingParticles count={34} />
-
-
-      <div className="login-page__content">
-
-
-        {/* =========================
-            LEFT VISUAL SECTION
-        ========================= */}
-
-        <motion.section
-          className="login-visual"
-          variants={itemVariants}
-          aria-hidden="true"
-        >
-
-          <div className="login-visual__frame">
-
-            <RobotScene />
-
-          </div>
-
-
-          <div className="login-visual__caption">
-
-            <span className="login-visual__eyebrow">
-              Prepzo Intelligence
-            </span>
-
-            <h2 className="login-visual__title">
-
-              Your interview,
-              <br />
-
-              rehearsed until it&apos;s instinct.
-
-            </h2>
-
-          </div>
-
-        </motion.section>
-
-
-
-        {/* =========================
-            LOGIN CARD
-        ========================= */}
-
-        <motion.section
-          className="login-card-wrapper"
-          variants={cardVariants}
-        >
-
-          <div className="login-card">
-
-
-            {/* =========================
-                BRAND
-            ========================= */}
-
-            <motion.div
-              className="login-card__brand"
-              variants={itemVariants}
-            >
-
-              <div
-                className="login-card__logo"
-                aria-hidden="true"
-              >
-
-                <svg
-                  width="26"
-                  height="26"
-                  viewBox="0 0 26 26"
-                  fill="none"
-                >
-
-                  <defs>
-
-                    <linearGradient
-                      id="logoGrad"
-                      x1="0"
-                      y1="0"
-                      x2="26"
-                      y2="26"
-                    >
-
-                      <stop
-                        offset="0%"
-                        stopColor="#7C3AED"
-                      />
-
-                      <stop
-                        offset="55%"
-                        stopColor="#3B82F6"
-                      />
-
-                      <stop
-                        offset="100%"
-                        stopColor="#06B6D4"
-                      />
-
-                    </linearGradient>
-
-                  </defs>
-
-
-                  <rect
-                    width="26"
-                    height="26"
-                    rx="8"
-                    fill="url(#logoGrad)"
-                  />
-
-
-                  <path
-                    d="M13 6.2 15.1 11.1 20 13 15.1 14.9 13 19.8 10.9 14.9 6 13 10.9 11.1 13 6.2Z"
-                    fill="#050816"
-                  />
-
-                </svg>
-
-              </div>
-
-
-              <span className="login-card__brandname">
-                Prepzo
-              </span>
-
-            </motion.div>
-
-
-
-            {/* =========================
-                HEADING
-            ========================= */}
-
-            <motion.div
-              className="login-card__heading"
-              variants={itemVariants}
-            >
-
-              <h1>
-                AI Interview Coach
-              </h1>
-
-              <p>
-                Sign in to keep building your edge.
-              </p>
-
-            </motion.div>
-
-
-
-            {/* =========================
-                LOGIN FORM
-            ========================= */}
-
-            <motion.form
-              className="login-form"
-              variants={itemVariants}
-              onSubmit={handleSubmit}
-              noValidate
-            >
-
-
-              {/* =========================
-                  EMAIL
-              ========================= */}
-
-              <div
-                className={`form-group ${
-                  focusedField === "email"
-                    ? "is-focused"
-                    : ""
-                } ${
-                  form.email
-                    ? "has-value"
-                    : ""
-                }`}
-              >
-
-                <label htmlFor="email">
-                  Email
-                </label>
-
-
-                <input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  value={form.email}
-                  onChange={handleChange("email")}
-                  onFocus={() =>
-                    setFocusedField("email")
-                  }
-                  onBlur={() =>
-                    setFocusedField(null)
-                  }
-                  placeholder="you@domain.com"
-                />
-
-
-                <span className="form-group__underline" />
-
-              </div>
-
-
-
-              {/* =========================
-                  PASSWORD
-              ========================= */}
-
-              <div
-                className={`form-group ${
-                  focusedField === "password"
-                    ? "is-focused"
-                    : ""
-                } ${
-                  form.password
-                    ? "has-value"
-                    : ""
-                }`}
-              >
-
-                <label htmlFor="password">
-                  Password
-                </label>
-
-
-                <div className="password-field">
-
-                  <input
-                    id="password"
-                    type={
-                      showPassword
-                        ? "text"
-                        : "password"
-                    }
-                    autoComplete="current-password"
-                    value={form.password}
-                    onChange={handleChange("password")}
-                    onFocus={() =>
-                      setFocusedField("password")
-                    }
-                    onBlur={() =>
-                      setFocusedField(null)
-                    }
-                    placeholder="••••••••"
-                  />
-
-
-                  <button
-                    type="button"
-                    className="password-toggle"
-                    onClick={() =>
-                      setShowPassword(
-                        (prev) => !prev
-                      )
-                    }
-                    aria-label={
-                      showPassword
-                        ? "Hide password"
-                        : "Show password"
-                    }
-                  >
-
-                    {showPassword ? (
-
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 18 18"
-                        fill="none"
-                      >
-
-                        <path
-                          d="M2 9s2.7-5 7-5 7 5 7 5-2.7 5-7 5-7-5-7-5Z"
-                          stroke="currentColor"
-                          strokeWidth="1.4"
-                        />
-
-                        <circle
-                          cx="9"
-                          cy="9"
-                          r="2.1"
-                          stroke="currentColor"
-                          strokeWidth="1.4"
-                        />
-
-                      </svg>
-
-                    ) : (
-
-                      <svg
-                        width="18"
-                        height="18"
-                        viewBox="0 0 18 18"
-                        fill="none"
-                      >
-
-                        <path
-                          d="M2 9s2.7-5 7-5c1.5 0 2.7.45 3.7 1.05M16 9s-1 1.9-2.8 3.35M4.4 4.4 13.6 13.6M7.2 7.2a2.1 2.1 0 0 0 2.97 2.97"
-                          stroke="currentColor"
-                          strokeWidth="1.4"
-                          strokeLinecap="round"
-                        />
-
-                      </svg>
-
-                    )}
-
-                  </button>
-
-                </div>
-
-
-                <span className="form-group__underline" />
-
-              </div>
-
-
-
-              {/* =========================
-                  REMEMBER / FORGOT
-              ========================= */}
-
-              <div className="login-form__row">
-
-                <label className="remember-me">
-
-                  <input type="checkbox" />
-
-                  <span>
-                    Remember me
-                  </span>
-
-                </label>
-
-
-                <Link
-                  to="/forgot-password"
-                  className="forgot-link"
-                >
-                  Forgot password?
-                </Link>
-
-              </div>
-
-
-
-              {/* =========================
-                  ERROR
-              ========================= */}
-
-              {error && (
-
-                <motion.p
-                  className="form-error"
-                  role="alert"
-                  initial={{
-                    opacity: 0,
-                    y: -6,
-                  }}
-                  animate={{
-                    opacity: 1,
-                    y: 0,
-                  }}
-                >
-                  {error}
-                </motion.p>
-
-              )}
-
-
-
-              {/* =========================
-                  SIGN IN BUTTON
-              ========================= */}
-
-              <motion.button
-                type="submit"
-                className="btn-primary"
-                disabled={isSubmitting}
-                whileHover={{
-                  scale: 1.015,
-                }}
-                whileTap={{
-                  scale: 0.98,
-                }}
-              >
-
-                <span className="btn-primary__glow" />
-
-
-                {isSubmitting ? (
-
-                  <span
-                    className="btn-primary__spinner"
-                    aria-hidden="true"
-                  />
-
-                ) : (
-
-                  "Sign in"
-
-                )}
-
-              </motion.button>
-
-
-
-              {/* =========================
-                  DIVIDER
-              ========================= */}
-
-              <div className="divider">
-
-                <span />
-
-                <p>
-                  or continue with
-                </p>
-
-                <span />
-
-              </div>
-
-
-
-              {/* =========================
-                  GOOGLE
-              ========================= */}
-
-              <div className="google-signin-wrap">
-                {import.meta.env.VITE_GOOGLE_CLIENT_ID ? (
-                  <div ref={googleButtonRef} className="google-signin-button" aria-label="Continue with Google" />
-                ) : (
-                  <button type="button" className="btn-google" disabled title="Configure VITE_GOOGLE_CLIENT_ID to enable Google sign-in">
-                    <GoogleIcon /> Continue with Google
-                  </button>
-                )}
-              </div>
-
-            </motion.form>
-
-
-
-            {/* =========================
-                SIGN UP
-            ========================= */}
-
-            <motion.p
-              className="signup-text"
-              variants={itemVariants}
-            >
-
-              New to Prepzo?{" "}
-
-              <Link to="/signup">
-                Create an account
-              </Link>
-
-            </motion.p>
-
-
-
-            {/* =========================
-                TERMS
-            ========================= */}
-
-            <motion.p
-              className="terms-text"
-              variants={itemVariants}
-            >
-
-              By continuing you agree to our{" "}
-
-              <Link to="/terms">
-                Terms of Service
-              </Link>
-
-              {" "}and{" "}
-
-              <Link to="/privacy">
-                Privacy Policy
-              </Link>
-
-              .
-
-            </motion.p>
-
-
-          </div>
-
-        </motion.section>
-
+    <div className="prepzo-auth-page">
+      {/* BACKGROUND AMBIENT HALO EFFECT */}
+      <div className="auth-bg-ambient" aria-hidden="true">
+        <div className="auth-bg-glow-tl" />
+        <div className="auth-bg-glow-br" />
       </div>
 
-    </motion.main>
+      <div className="auth-page-container">
+        {/* LEFT COLUMN: BRANDING & 3D FLOATING EMBLEM */}
+        <AuthVisualPanel />
+
+        {/* RIGHT COLUMN: LOGIN CARD */}
+        <main className="auth-card-panel">
+          <div className="auth-card">
+            {/* 1. BRAND LOGO AND NAME */}
+            <Link to="/" className="auth-card__brand" aria-label="Prepzo Home">
+              <div className="auth-card__logo-box">
+                <span className="auth-card__logo-letter">P</span>
+              </div>
+              <span className="auth-card__brand-title">Prepzo</span>
+            </Link>
+
+            {/* 2. HEADING & 3. SUBTITLE */}
+            <div className="auth-card__header">
+              <h1 className="auth-card__title">Welcome Back</h1>
+              <p className="auth-card__subtitle">
+                Sign in to continue your interview preparation.
+              </p>
+            </div>
+
+            {/* ERROR ALERT */}
+            {error && (
+              <div className="auth-alert auth-alert--error" role="alert">
+                <AlertCircle size={16} className="auth-alert__icon" />
+                <span>{error}</span>
+              </div>
+            )}
+
+            {/* LOGIN FORM */}
+            <form className="auth-form" onSubmit={handleSubmit} noValidate>
+              {/* 4. EMAIL INPUT */}
+              <div className="auth-field">
+                <label htmlFor="login-email" className="auth-label">
+                  Email address
+                </label>
+                <div className="auth-input-wrapper">
+                  <Mail size={17} className="auth-input-icon" />
+                  <input
+                    id="login-email"
+                    type="email"
+                    autoComplete="email"
+                    required
+                    value={email}
+                    onChange={(e) => {
+                      setEmail(e.target.value);
+                      if (error) setError("");
+                    }}
+                    placeholder="name@company.com"
+                    className="auth-input"
+                  />
+                </div>
+              </div>
+
+              {/* 5. PASSWORD INPUT WITH SHOW/HIDE TOGGLE */}
+              <div className="auth-field">
+                <label htmlFor="login-password" className="auth-label">
+                  Password
+                </label>
+                <div className="auth-input-wrapper">
+                  <Lock size={17} className="auth-input-icon" />
+                  <input
+                    id="login-password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    required
+                    value={password}
+                    onChange={(e) => {
+                      setPassword(e.target.value);
+                      if (error) setError("");
+                    }}
+                    placeholder="••••••••••••"
+                    className="auth-input auth-input--has-toggle"
+                  />
+                  <button
+                    type="button"
+                    onClick={() => setShowPassword(!showPassword)}
+                    className="auth-password-toggle"
+                    aria-label={showPassword ? "Hide password" : "Show password"}
+                  >
+                    {showPassword ? <EyeOff size={17} /> : <Eye size={17} />}
+                  </button>
+                </div>
+              </div>
+
+              {/* 6. REMEMBER ME & 7. FORGOT PASSWORD */}
+              <div className="auth-row-options">
+                <label className="auth-checkbox-label">
+                  <input
+                    type="checkbox"
+                    checked={rememberMe}
+                    onChange={(e) => setRememberMe(e.target.checked)}
+                    className="auth-checkbox"
+                  />
+                  <span className="auth-checkbox-text">Remember me</span>
+                </label>
+
+                <Link to="/forgot-password" className="auth-forgot-link">
+                  Forgot password?
+                </Link>
+              </div>
+
+              {/* 8. GOLD SIGN IN BUTTON */}
+              <button
+                type="submit"
+                className="auth-btn-gold"
+                disabled={isSubmitting}
+              >
+                {isSubmitting ? (
+                  <span className="auth-btn-content">
+                    <span className="auth-btn-spinner" />
+                    <span>Signing in...</span>
+                  </span>
+                ) : (
+                  <span>Sign In</span>
+                )}
+              </button>
+
+              {/* 9. OR SEPARATOR */}
+              <div className="auth-divider">
+                <span>OR</span>
+              </div>
+
+              {/* 10. CONTINUE WITH GOOGLE BUTTON */}
+              <div className="auth-google-wrapper">
+                {/* Native GIS Render Container */}
+                <div
+                  ref={googleButtonRef}
+                  className="auth-google-gis"
+                  aria-hidden={!import.meta.env.VITE_GOOGLE_CLIENT_ID}
+                />
+
+                {/* Branded Dark & Gold Fallback / Overlay Button */}
+                <button
+                  type="button"
+                  onClick={handleGoogleFallbackClick}
+                  className="auth-btn-google"
+                >
+                  <GoogleIcon />
+                  <span>Continue with Google</span>
+                </button>
+              </div>
+
+              {/* 11. REGISTRATION LINK */}
+              <p className="auth-card__footer">
+                Don&apos;t have an account?{" "}
+                <Link to="/register" state={location.state} className="auth-link-gold">
+                  Create an account
+                </Link>
+              </p>
+            </form>
+          </div>
+        </main>
+      </div>
+    </div>
   );
 }

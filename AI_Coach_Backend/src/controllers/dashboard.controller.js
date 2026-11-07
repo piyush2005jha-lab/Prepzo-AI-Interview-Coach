@@ -504,16 +504,29 @@ export const getDashboardSummary = async (req, res, next) => {
         width: xpInfo.xpWidth,
       },
       starCount: xpInfo.starCount,
-      recentInterviews: interviews.slice(0, 5).map((item) => ({
-        id: String(item._id),
-        title: item.title,
-        role: item.role,
-        topics: item.topics || [],
-        score: clampPercent(item.score),
-        rating: item.rating,
-        durationMinutes: Number(item.durationMinutes) || 0,
-        completedAt: item.completedAt,
-      })),
+      recentInterviews: interviews.slice(0, 5).map((item) => {
+        const validScore = getValidScore(item);
+        return {
+          id: String(item._id),
+          title: item.title,
+          role: item.role,
+          topics: item.topics || [],
+          score: validScore,
+          hasScore: validScore !== null,
+          rating:
+            validScore !== null
+              ? item.rating && item.rating !== "Pending"
+                ? item.rating
+                : item.score !== null
+                ? item.rating || "Average"
+                : "Not Evaluated"
+              : item.rating === "Pending"
+              ? "Evaluation Pending"
+              : item.rating || "Not Evaluated",
+          durationMinutes: Number(item.durationMinutes) || 0,
+          completedAt: item.completedAt,
+        };
+      }),
     });
   } catch (error) {
     next(error);
