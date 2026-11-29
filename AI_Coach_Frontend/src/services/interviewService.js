@@ -13,6 +13,7 @@ export async function evaluateAnswerViaAI({
   difficulty = "Medium",
   answerText,
   expectedConcepts = [],
+  audioMetrics,
   provider,
   model,
   token,
@@ -36,17 +37,89 @@ export async function evaluateAnswerViaAI({
           difficulty,
           answerText,
           expectedConcepts,
+          audioMetrics,
           provider: activeProvider,
           model: activeModel,
         },
       }
     );
-    return data?.evaluation || null;
+    if (data?.evaluation) {
+      return {
+        ...data.evaluation,
+        evaluationStatus: data.evaluationStatus || "completed",
+        evaluationReason: data.evaluationReason || null,
+        relevanceEvaluation: data.relevanceEvaluation || data.evaluation.relevanceEvaluation || null,
+        originality: data.originality || data.evaluation.originality || null,
+      };
+    }
+    return null;
   } catch (err) {
     console.warn(
       `AI evaluation for Q${questionIndex + 1} failed (${err.message}).`
     );
-    return null;
+    return {
+      __failed: true,
+      evaluationStatus: err?.data?.evaluationStatus || (err?.status === 503 ? "unavailable" : "failed"),
+      evaluationReason: err?.data?.evaluationReason || err?.message || "AI evaluation failed.",
+      evaluationErrorCategory: err?.data?.evaluationErrorCategory || "provider_error",
+      relevanceEvaluation: err?.data?.relevanceEvaluation || {
+        status: "unavailable",
+        lifecycleStatus: "unavailable",
+        reason: "Primary evaluation did not complete.",
+        relevance: { status: "unavailable", reason: "Primary evaluation did not complete." },
+      },
+      originality: err?.data?.originality || {
+        status: "unavailable",
+        displayLabel: "Analysis unavailable",
+        explanation: "Originality analysis unavailable because primary evaluation did not complete.",
+      },
+    };
+  }
+}
+
+export async function submitFollowUpAnswerViaAI({
+  interviewId,
+  questionIndex,
+  followUpQuestion,
+  followUpAnswer,
+  token,
+}) {
+  if (!interviewId || !token || !followUpAnswer || !String(followUpAnswer).trim()) {
+    return {
+      ok: false,
+      error: "Active interview session and follow-up answer are required.",
+      retryable: false,
+    };
+  }
+  try {
+    const data = await apiRequest(
+      `/interviews/${interviewId}/questions/${questionIndex}/follow-up`,
+      {
+        method: "POST",
+        token,
+        body: {
+          followUpQuestion: followUpQuestion || undefined,
+          followUpAnswer: String(followUpAnswer).trim(),
+        },
+      }
+    );
+    return {
+      ok: true,
+      data,
+      alreadySubmitted: false,
+      retryable: false,
+    };
+  } catch (err) {
+    const status = err?.status || err?.statusCode || 0;
+    const alreadySubmitted = status === 409 || Boolean(err?.data?.alreadySubmitted);
+    return {
+      ok: false,
+      status,
+      alreadySubmitted,
+      retryable: !alreadySubmitted && (status >= 500 || status === 0 || Boolean(err?.data?.retryable)),
+      data: err?.data || null,
+      error: err?.message || "Failed to evaluate follow-up answer.",
+    };
   }
 }
 
@@ -54,13 +127,25 @@ export async function evaluateAnswerViaAI({
 // Backend session finalize — calls POST /api/interviews/:id/finalize
 // Aggregates per-question AI evaluations into a session score.
 // ---------------------------------------------------------------------------
-export async function finalizeInterviewViaAI({ interviewId, token }) {
+export async function finalizeInterviewViaAI({
+  interviewId,
+  durationMinutes,
+  visionMetrics,
+  token,
+}) {
   if (!interviewId || !token) return null;
 
   try {
     const data = await apiRequest(
       `/interviews/${interviewId}/finalize`,
-      { method: "POST", token }
+      {
+        method: "POST",
+        token,
+        body: {
+          durationMinutes,
+          visionMetrics,
+        },
+      }
     );
     return data || null;
   } catch (err) {
@@ -210,8 +295,14 @@ export async function evaluateInterviewSession({
   questions.forEach((q, idx) => {
     const rawAnswer = answers[idx];
     const answer = String(rawAnswer || "").trim();
-    const concepts = q.concepts || [];
-    const cat = detectCategory(q.text, q.questionType, concepts);
+    const resolvedQText = q.questionText || q.text || `Question ${idx + 1}`;
+    const concepts =
+      Array.isArray(q.expectedConcepts) && q.expectedConcepts.length > 0
+        ? q.expectedConcepts
+        : Array.isArray(q.concepts) && q.concepts.length > 0
+        ? q.concepts
+        : [];
+    const cat = detectCategory(resolvedQText, q.questionType, concepts);
     const rubricSpec = getCriteriaTemplateForCategory(cat);
 
     let qScore = 0;
@@ -224,7 +315,7 @@ export async function evaluateInterviewSession({
     if (!answer || answer.toLowerCase() === "no response submitted" || answer.toLowerCase() === "skipped") {
       qScore = 0;
       feedback = "Question was skipped or no answer provided.";
-      allIdentifiedImprovements.push(`Provide an overview for "${q.text.slice(0, 45)}…".`);
+      allIdentifiedImprovements.push(`Provide an overview for "${resolvedQText.slice(0, 45)}…".`);
 
       rubricSpec.criteria.forEach((c) => {
         questionMaxMarks += c.max;
@@ -243,19 +334,30 @@ export async function evaluateInterviewSession({
         });
       });
     } else {
-      // 1. Concept keyword matching
+      // 1. Concept & question relevance matching
       let matchedConcepts = 0;
       const lowerAnswer = answer.toLowerCase();
+      const qWords = String(resolvedQText)
+        .toLowerCase()
+        .split(/\W+/)
+        .filter((w) => w.length > 3);
+      const matchedQWords = qWords.filter((w) => lowerAnswer.includes(w)).length;
 
       concepts.forEach((concept) => {
-        const parts = concept.toLowerCase().split(/\s+/);
+        const parts = concept.toLowerCase().split(/\s+/).filter((p) => p.length > 2);
         if (parts.some((p) => lowerAnswer.includes(p))) {
           matchedConcepts += 1;
         }
       });
 
-      const conceptRatio = concepts.length > 0 ? matchedConcepts / concepts.length : 0.8;
+      const conceptRatio =
+        concepts.length > 0
+          ? matchedConcepts / concepts.length
+          : qWords.length > 0
+          ? matchedQWords / qWords.length
+          : 0.5;
       const words = answer.split(/\s+/).filter(Boolean).length;
+      const isOutOfContext = matchedConcepts === 0 && matchedQWords === 0;
 
       // Score each criterion evidence-based
       rubricSpec.criteria.forEach((c, cIdx) => {
@@ -266,11 +368,18 @@ export async function evaluateInterviewSession({
         let awarded = 0;
         let evidence = "Not addressed in submitted response.";
 
-        // Evidence assessment based on answer content & concept coverage
-        if (words >= 40 && conceptRatio >= 0.5) {
-          status = cIdx < 3 ? "Covered" : (words >= 70 ? "Covered" : "Partially Covered");
-        } else if (words >= 15 || conceptRatio >= 0.25) {
-          status = cIdx === 0 ? (conceptRatio >= 0.4 ? "Covered" : "Partially Covered") : "Partially Covered";
+        if (!isOutOfContext) {
+          // Evidence assessment based on answer content & concept coverage
+          if (words >= 40 && conceptRatio >= 0.5) {
+            status = cIdx < 3 ? "Covered" : words >= 70 ? "Covered" : "Partially Covered";
+          } else if ((words >= 15 && conceptRatio >= 0.2) || conceptRatio >= 0.25) {
+            status =
+              cIdx === 0
+                ? conceptRatio >= 0.4
+                  ? "Covered"
+                  : "Partially Covered"
+                : "Partially Covered";
+          }
         }
 
         if (status === "Covered") {
@@ -323,7 +432,9 @@ export async function evaluateInterviewSession({
       }
 
       feedback =
-        qScore >= 75
+        qScore === 0
+          ? "Your response did not directly address the interview question."
+          : qScore >= 75
           ? "Great technical articulation with clear architectural trade-offs."
           : qScore >= 50
           ? "Good start, but expand on edge cases, scaling limits, and implementation trade-offs."
@@ -340,7 +451,7 @@ export async function evaluateInterviewSession({
     categoryBreakdown[catName].criteriaCount += rubricSpec.criteria.length;
 
     questionReviews.push({
-      questionText: q.text,
+      questionText: resolvedQText,
       questionType: q.questionType || "technical",
       difficulty: q.difficulty || "Medium",
       answerText: answer || "No response submitted",
@@ -463,7 +574,12 @@ export function getContextualCopilot({ action, question, answer = "" }) {
     return { title: "Copilot", text: "Ready to assist with your interview." };
   }
 
-  const concepts = question.concepts || ["Architecture", "Trade-offs"];
+  const concepts =
+    (Array.isArray(question.expectedConcepts) && question.expectedConcepts.length > 0
+      ? question.expectedConcepts
+      : Array.isArray(question.concepts) && question.concepts.length > 0
+      ? question.concepts
+      : null) || ["Architecture", "Trade-offs"];
   const conceptsStr = concepts.join(", ");
 
   if (action === "explain") {

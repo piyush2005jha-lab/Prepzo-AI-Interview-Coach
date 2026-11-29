@@ -42,7 +42,8 @@ export default function ScoreTrend() {
   };
 
   const scorePoints = getPoints(scoreTrend);
-  const peerPoints = getPoints(peerTrend);
+  const hasPeerData = Array.isArray(peerTrend) && peerTrend.length > 0;
+  const peerPoints = hasPeerData ? getPoints(peerTrend) : null;
 
   const areaPoints = `${scorePoints} ${width},${height} 0,${height}`;
 
@@ -117,10 +118,12 @@ export default function ScoreTrend() {
           className="score-polyline"
         />
 
-        <polyline
-          points={peerPoints}
-          className="peer-polyline"
-        />
+        {peerPoints && (
+          <polyline
+            points={peerPoints}
+            className="peer-polyline"
+          />
+        )}
       </svg>
     </div>
   );

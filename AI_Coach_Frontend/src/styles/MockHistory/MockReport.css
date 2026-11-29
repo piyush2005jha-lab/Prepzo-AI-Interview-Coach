@@ -1395,3 +1395,208 @@
     grid-template-columns: minmax(0, 1fr);
   }
 }
+
+/* =========================================================
+   RELEVANCE, OUT-OF-CONTEXT & ORIGINALITY ANALYSIS CARDS
+========================================================= */
+.report-out-of-context-banner {
+  margin-top: 12px;
+  margin-bottom: 12px;
+  padding: 12px 14px;
+  border-radius: 4px;
+  border: 1px solid rgba(200, 117, 85, 0.55);
+  background: rgba(200, 117, 85, 0.12);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-ooc-title {
+  color: #e08261;
+  font-family: "DM Mono", monospace;
+  font-size: 10px;
+  font-weight: 700;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.report-ooc-text {
+  color: #f3f1ea;
+  font-size: 12px;
+  line-height: 1.5;
+}
+
+.report-ooc-expected {
+  color: #c9a24b;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  margin-top: 2px;
+}
+
+.report-originality-relevance-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
+  gap: 12px;
+  margin-top: 12px;
+  margin-bottom: 12px;
+}
+
+.report-quality-card {
+  border: 1px solid rgba(255, 255, 255, 0.08);
+  background: #141417;
+  padding: 12px 14px;
+  border-radius: 4px;
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+.report-quality-header {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  flex-wrap: wrap;
+  gap: 8px;
+  padding-bottom: 8px;
+  border-bottom: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.report-quality-dims {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 6px 14px;
+}
+
+.report-quality-dim-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  color: #9e9b93;
+  padding: 4px 0;
+  border-bottom: 1px dashed rgba(255, 255, 255, 0.05);
+}
+
+.report-quality-dim-row strong {
+  color: #f3f1ea;
+  font-weight: 600;
+}
+
+.report-quality-reason {
+  font-size: 11px;
+  color: #b4b1a9;
+  line-height: 1.45;
+  padding-top: 4px;
+}
+
+/* =========================================================
+   ENHANCED ORIGINALITY, CROSS-CANDIDATE & PATTERN SECTIONS
+========================================================= */
+.report-orig-section {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(255, 255, 255, 0.06);
+}
+
+.report-orig-section-title {
+  font-family: "DM Mono", monospace;
+  font-size: 9.5px;
+  font-weight: 700;
+  color: #c9a24b;
+  letter-spacing: 0.5px;
+  text-transform: uppercase;
+}
+
+.report-orig-sources-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-orig-source-item {
+  background: rgba(255, 255, 255, 0.02);
+  border: 1px solid rgba(255, 255, 255, 0.05);
+  border-radius: 4px;
+  padding: 6px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 3px;
+}
+
+.report-orig-source-meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  color: #9e9b93;
+}
+
+.report-orig-source-meta strong {
+  color: #e4c778;
+}
+
+.report-orig-evidence-quote {
+  font-size: 10.5px;
+  color: #d1cbbd;
+  font-style: italic;
+  background: rgba(0, 0, 0, 0.25);
+  padding: 4px 8px;
+  border-radius: 3px;
+  border-left: 2px solid #c9a24b;
+}
+
+.report-pattern-box {
+  background: rgba(201, 162, 75, 0.04);
+  border: 1px solid rgba(201, 162, 75, 0.18);
+  border-radius: 4px;
+  padding: 8px 10px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.report-pattern-metrics {
+  display: flex;
+  gap: 12px;
+  flex-wrap: wrap;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+  color: #9e9b93;
+}
+
+.report-pattern-metrics span strong {
+  color: #f3f1ea;
+}
+
+.report-pattern-indicator-list {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+}
+
+.report-pattern-indicator {
+  font-size: 10.5px;
+  color: #b4b1a9;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.report-pattern-tag {
+  color: #c9a24b;
+  font-weight: 600;
+  font-family: "DM Mono", monospace;
+  font-size: 9px;
+}
+
+.report-orig-limitations-list {
+  font-size: 9.5px;
+  color: #7a776e;
+  line-height: 1.4;
+  margin: 0;
+  padding-left: 14px;
+}

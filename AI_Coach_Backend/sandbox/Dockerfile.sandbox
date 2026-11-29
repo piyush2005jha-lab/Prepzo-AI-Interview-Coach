@@ -1,0 +1,32 @@
+# Prepzo Production-Grade Isolated Multi-Language Code Execution Sandbox
+# Supports: Java 17 (javac/java), Python 3, Node.js 20, C++ (g++ -O2)
+# Security: Non-root user, no network, read-only rootfs, bounded CPU/RAM/PIDs
+
+FROM ubuntu:24.04
+
+ENV DEBIAN_FRONTEND=noninteractive
+
+RUN apt-get update && apt-get install -y --no-install-recommends \
+    openjdk-17-jdk-headless \
+    python3 \
+    nodejs \
+    g++ \
+    ca-certificates \
+    && rm -rf /var/lib/apt/lists/*
+
+# Create unprivileged non-root sandbox user (no shell login, no sudo)
+RUN groupadd -r prepzo && useradd -r -g prepzo -s /usr/sbin/nologin -d /sandbox prepzo \
+    && mkdir -p /sandbox/scripts /tmp/prepzo-run \
+    && chown -R prepzo:prepzo /sandbox /tmp/prepzo-run
+
+WORKDIR /sandbox
+COPY scripts/dsa-eval-runner.py /sandbox/scripts/dsa-eval-runner.py
+COPY scripts/dsa-eval-runner.js /sandbox/scripts/dsa-eval-runner.js
+COPY scripts/dsa-eval-runner-java.js /sandbox/scripts/dsa-eval-runner-java.js
+COPY scripts/dsa-eval-runner-cpp.js /sandbox/scripts/dsa-eval-runner-cpp.js
+
+RUN chmod -R 555 /sandbox/scripts
+
+USER prepzo
+ENV HOME=/tmp/prepzo-run
+ENV TMPDIR=/tmp/prepzo-run

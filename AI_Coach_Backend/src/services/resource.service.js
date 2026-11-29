@@ -33,17 +33,31 @@ function checkTutorRateLimit(userId) {
 }
 
 export async function getOrCreateLearningState(userId) {
+  if (!userId || !mongoose.Types.ObjectId.isValid(String(userId))) {
+    const err = new Error("Invalid authenticated user identifier");
+    err.statusCode = 401;
+    throw err;
+  }
+
   const cleanUserId = new mongoose.Types.ObjectId(String(userId));
   let state = await ResourceLearningState.findOne({ userId: cleanUserId });
   if (!state) {
-    state = await ResourceLearningState.create({
-      userId: cleanUserId,
-      progress: [],
-      bookmarks: [],
-      notes: [],
-      quizAttempts: [],
-      tutorHistory: [],
-    });
+    try {
+      state = await ResourceLearningState.create({
+        userId: cleanUserId,
+        progress: [],
+        bookmarks: [],
+        notes: [],
+        quizAttempts: [],
+        tutorHistory: [],
+      });
+    } catch (err) {
+      if (err?.code === 11000) {
+        state = await ResourceLearningState.findOne({ userId: cleanUserId });
+      } else {
+        throw err;
+      }
+    }
   }
   return state;
 }

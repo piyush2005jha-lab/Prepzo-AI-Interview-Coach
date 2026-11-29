@@ -1,5 +1,5 @@
 
-import { useEffect, useState } from "react";
+import { lazy, Suspense, useEffect, useState } from "react";
 import {
   Routes,
   Route,
@@ -10,21 +10,42 @@ import {
 import { apiRequest } from "./services/api";
 import { useTheme } from "./context/ThemeContext.jsx";
 
-import Login from "./pages/login/Login";
-import Register from "./pages/login/Register";
-import ForgotPassword from "./pages/login/ForgotPassword";
-import LandingPage from "./pages/landing/LandingPage";
-import Dashboard from "./pages/dashboard/Dashboard";
-import InterviewSetupPage from "./pages/interview/InterviewSetupPage";
-import Interview from "./pages/interview/Interview";
-import Analytics from "./pages/analytics/Analytics";
-import MockHistory from "./pages/MockHistory/MockHistory";
-import MockReport from "./pages/MockHistory/MockReport";
-import AIInsights from "./pages/AIInsights/AIInsights";
-import Resources from "./pages/Resources/Resources";
-import ResourceDetail from "./pages/Resources/ResourceDetail";
-import Settings from "./pages/Settings/Settings";
-import Achievements from "./pages/Achievements/Achievements";
+const Login = lazy(() => import("./pages/login/Login"));
+const Register = lazy(() => import("./pages/login/Register"));
+const ForgotPassword = lazy(() => import("./pages/login/ForgotPassword"));
+const LandingPage = lazy(() => import("./pages/landing/LandingPage"));
+const Dashboard = lazy(() => import("./pages/dashboard/Dashboard"));
+const InterviewSetupPage = lazy(() => import("./pages/interview/InterviewSetupPage"));
+const Interview = lazy(() => import("./pages/interview/Interview"));
+const ResumeMockPage = lazy(() => import("./pages/interview/ResumeMockPage"));
+const Analytics = lazy(() => import("./pages/analytics/Analytics"));
+const MockHistory = lazy(() => import("./pages/MockHistory/MockHistory"));
+const MockReport = lazy(() => import("./pages/MockHistory/MockReport"));
+const AIInsights = lazy(() => import("./pages/AIInsights/AIInsights"));
+const Resources = lazy(() => import("./pages/Resources/Resources"));
+const ResourceDetail = lazy(() => import("./pages/Resources/ResourceDetail"));
+const Settings = lazy(() => import("./pages/Settings/Settings"));
+const Achievements = lazy(() => import("./pages/Achievements/Achievements"));
+
+function PageLoader() {
+  return (
+    <main
+      style={{
+        minHeight: "100vh",
+        display: "grid",
+        placeItems: "center",
+        background: "var(--bg, #111111)",
+        color: "var(--text-secondary, #aaa59b)",
+        fontFamily: "inherit",
+        fontSize: "14px",
+      }}
+      role="status"
+      aria-live="polite"
+    >
+      Loading Prepzo...
+    </main>
+  );
+}
 
 function clearSession() {
   localStorage.removeItem("token");
@@ -120,7 +141,8 @@ function ProtectedPage({ children }) {
 
 export default function App() {
   return (
-    <Routes>
+    <Suspense fallback={<PageLoader />}>
+      <Routes>
       {/* Public Landing & Authentication */}
       <Route path="/" element={<LandingPage />} />
       <Route path="/login" element={<Login />} />
@@ -139,6 +161,17 @@ export default function App() {
       />
       <Route path="/interview-setup" element={<Navigate to="/interview/setup" replace />} />
       <Route path="/interview/new" element={<Navigate to="/interview/setup" replace />} />
+
+      {/* Dedicated Resume-Based Mock & ATS Intelligence Route */}
+      <Route
+        path="/interview/resume"
+        element={
+          <ProtectedPage>
+            <ResumeMockPage />
+          </ProtectedPage>
+        }
+      />
+      <Route path="/resume-mock" element={<Navigate to="/interview/resume" replace />} />
 
       <Route
         path="/interview"
@@ -231,6 +264,7 @@ export default function App() {
       />
 
       <Route path="*" element={<Navigate to="/login" replace />} />
-    </Routes>
+      </Routes>
+    </Suspense>
   );
 }

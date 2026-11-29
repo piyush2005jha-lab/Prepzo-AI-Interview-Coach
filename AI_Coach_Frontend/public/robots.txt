@@ -1,0 +1,12 @@
+User-agent: *
+Allow: /
+Allow: /login
+Allow: /register
+Disallow: /dashboard
+Disallow: /analytics
+Disallow: /interview
+Disallow: /mock-history
+Disallow: /ai-insights
+Disallow: /settings
+Disallow: /achievements
+Disallow: /resources

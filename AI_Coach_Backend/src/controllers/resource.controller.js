@@ -18,20 +18,48 @@ import {
 } from "../services/resource.service.js";
 import { getResourceBySlugOrId, getChapterById } from "../data/resources/index.js";
 
+function getAuthenticatedUserId(req) {
+  const userId = req.user?.userId || req.user?.id || req.user?._id;
+  if (!userId) {
+    const err = new Error("Authentication required");
+    err.statusCode = 401;
+    throw err;
+  }
+  return userId;
+}
+
+function parseTzOffset(raw) {
+  const parsed = Number(raw);
+  return Number.isFinite(parsed) ? parsed : 0;
+}
+
 function handleError(res, err, fallbackMessage = "Internal server error") {
-  const status = err?.statusCode || 500;
+  const status =
+    Number.isInteger(err?.statusCode) && err.statusCode >= 400
+      ? err.statusCode
+      : 500;
+
+  if (status >= 500) {
+    console.error("Resource API error:", err);
+  }
+
+  const message =
+    status >= 500 && process.env.NODE_ENV === "production"
+      ? fallbackMessage
+      : err?.message || fallbackMessage;
+
   return res.status(status).json({
     success: false,
-    message: err?.message || fallbackMessage,
+    message,
   });
 }
 
 export async function listResources(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const category = req.query.category || "All Resources";
     const search = req.query.search || "";
-    const tzOffset = Number(req.query.tzOffset || 0);
+    const tzOffset = parseTzOffset(req.query.tzOffset);
 
     const payload = await getResourcesLandingPayload(userId, {
       category,
@@ -49,8 +77,8 @@ export async function listResources(req, res) {
 
 export async function getRecommendedPath(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
-    const tzOffset = Number(req.query.tzOffset || 0);
+    const userId = getAuthenticatedUserId(req);
+    const tzOffset = parseTzOffset(req.query.tzOffset);
     const stateDoc = await getOrCreateLearningState(userId);
     const path = await buildPersonalizedPreparationPath(userId, stateDoc, tzOffset);
     return res.status(200).json({
@@ -64,11 +92,11 @@ export async function getRecommendedPath(req, res) {
 
 export async function getResourceBySlug(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { slug } = req.params;
     const chapterId = req.query.chapterId || null;
     const recordVisit = req.query.recordVisit !== "false";
-    const tzOffset = Number(req.query.tzOffset || 0);
+    const tzOffset = parseTzOffset(req.query.tzOffset);
 
     const payload = await getResourceDetailPayload(userId, slug, {
       chapterId,
@@ -86,7 +114,7 @@ export async function getResourceBySlug(req, res) {
 
 export async function getResourceChapterDetail(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { slug, chapterId } = req.params;
     const resource = getResourceBySlugOrId(slug);
     if (!resource) {
@@ -116,7 +144,7 @@ export async function getResourceChapterDetail(req, res) {
 
 export async function updateProgress(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { resourceSlug, chapterId, topicId, action } = req.body || {};
     if (!resourceSlug) {
       return res.status(400).json({
@@ -142,7 +170,7 @@ export async function updateProgress(req, res) {
 
 export async function listBookmarks(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const resourceSlug = req.query.resourceSlug || null;
     const bookmarks = await getUserBookmarks(userId, { resourceSlug });
     return res.status(200).json({
@@ -156,7 +184,7 @@ export async function listBookmarks(req, res) {
 
 export async function saveBookmark(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { resourceSlug, chapterId, topicId, targetType, title } = req.body || {};
     if (!resourceSlug) {
       return res.status(400).json({
@@ -182,7 +210,7 @@ export async function saveBookmark(req, res) {
 
 export async function removeBookmark(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { id } = req.params;
     const result = await deleteUserBookmark(userId, id);
     return res.status(200).json({
@@ -196,7 +224,7 @@ export async function removeBookmark(req, res) {
 
 export async function listNotes(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const resourceSlug = req.query.resourceSlug || null;
     const chapterId = req.query.chapterId || null;
     const notes = await getUserNotes(userId, { resourceSlug, chapterId });
@@ -211,7 +239,7 @@ export async function listNotes(req, res) {
 
 export async function addNote(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { resourceSlug, chapterId, topicId, questionId, targetType, title, content } =
       req.body || {};
     if (!resourceSlug) {
@@ -240,7 +268,7 @@ export async function addNote(req, res) {
 
 export async function editNote(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { id } = req.params;
     const { title, content } = req.body || {};
     const note = await updateUserNote(userId, id, { title, content });
@@ -255,7 +283,7 @@ export async function editNote(req, res) {
 
 export async function removeNote(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { id } = req.params;
     const result = await deleteUserNote(userId, id);
     return res.status(200).json({
@@ -269,7 +297,7 @@ export async function removeNote(req, res) {
 
 export async function getQuiz(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { quizId } = req.params;
     const quizPayload = await getResourceQuizPayload(userId, quizId);
     return res.status(200).json({
@@ -283,7 +311,7 @@ export async function getQuiz(req, res) {
 
 export async function submitQuiz(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { quizId } = req.params;
     const { answers } = req.body || {};
     const result = await submitResourceQuizAttempt(userId, quizId, { answers });
@@ -298,7 +326,7 @@ export async function submitQuiz(req, res) {
 
 export async function askTutor(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { resourceSlug, chapterId, question, provider, model } = req.body || {};
     const response = await askAIResourceTutor(userId, {
       resourceSlug,
@@ -318,7 +346,7 @@ export async function askTutor(req, res) {
 
 export async function evaluateQuestionBankAnswer(req, res) {
   try {
-    const userId = req.user.id || req.user._id;
+    const userId = getAuthenticatedUserId(req);
     const { resourceSlug, questionId, answerText } = req.body || {};
     const evaluation = await evaluateResourceQuestionAnswer(userId, {
       resourceSlug,

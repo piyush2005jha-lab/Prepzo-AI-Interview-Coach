@@ -1,0 +1,26 @@
+# Prepzo Isolated Code Execution Sandbox Compose Configuration
+# Usage (on a Linux host or Windows with Docker Desktop / WSL2 enabled):
+#   docker compose -f sandbox/docker-compose.sandbox.yml build
+#   docker run --rm -i --network=none --read-only --cpus=1.0 --memory=256m \
+#     --pids-limit=64 --cap-drop=ALL --security-opt=no-new-privileges:true \
+#     --tmpfs /tmp/prepzo-run:rw,exec,nosuid,nodev,size=64m \
+#     prepzo-code-sandbox:latest node /sandbox/scripts/dsa-eval-runner-cpp.js
+
+services:
+  prepzo-sandbox:
+    build:
+      context: ..
+      dockerfile: sandbox/Dockerfile.sandbox
+    image: prepzo-code-sandbox:latest
+    network_mode: "none"
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    cpus: "1.0"
+    mem_limit: "256m"
+    pids_limit: 64
+    tmpfs:
+      - /tmp/prepzo-run:rw,exec,nosuid,nodev,size=64m
+    user: "prepzo"

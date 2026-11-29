@@ -28,7 +28,7 @@ export default function LandingFooter({ onStartSession }) {
 
           {/* PRODUCT LINKS */}
           <div className="prepzo-footer-links-col">
-            <h4 className="prepzo-footer-col-title">Product</h4>
+            <h2 className="prepzo-footer-col-title">Product</h2>
             <ul className="prepzo-footer-links-list">
               <li><a href="#how-it-works">How It Works</a></li>
               <li><a href="#interview-modes">Interview Modes</a></li>
@@ -40,7 +40,7 @@ export default function LandingFooter({ onStartSession }) {
 
           {/* RESOURCES */}
           <div className="prepzo-footer-links-col">
-            <h4 className="prepzo-footer-col-title">Resources</h4>
+            <h2 className="prepzo-footer-col-title">Resources</h2>
             <ul className="prepzo-footer-links-list">
               <li><Link to="/resources">Curated Tech Guides</Link></li>
               <li><Link to="/resources">System Design Whitepapers</Link></li>
@@ -51,7 +51,7 @@ export default function LandingFooter({ onStartSession }) {
 
           {/* COMPANY & LEGAL */}
           <div className="prepzo-footer-links-col">
-            <h4 className="prepzo-footer-col-title">Company & Legal</h4>
+            <h2 className="prepzo-footer-col-title">Company & Legal</h2>
             <ul className="prepzo-footer-links-list">
               <li><Link to="/login">Candidate Portal</Link></li>
               <li><a href="#faq">Privacy & Security</a></li>

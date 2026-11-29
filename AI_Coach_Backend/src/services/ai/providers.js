@@ -9,7 +9,7 @@ export const SUPPORTED_PROVIDERS = {
     displayName: "Google Gemini (Free Tier)",
     description: "Official Google Gemini models with generous free-tier quotas for interview coaching & DSA",
     envKey: "GEMINI_API_KEY",
-    defaultModel: process.env.GEMINI_MODEL || "gemini-3-flash-preview",
+    defaultModel: process.env.GEMINI_MODEL || "gemini-3.5-flash-lite",
     models: [
       {
         id: "gemini-3-flash-preview",
@@ -256,6 +256,9 @@ export function isRetryableNetworkError(err) {
     msg.includes("etimedout") ||
     msg.includes("network") ||
     msg.includes("timeout") ||
+    msg.includes("high demand") ||
+    msg.includes("unavailable") ||
+    msg.includes("503") ||
     status === 503 ||
     status === 502
   );
@@ -317,8 +320,19 @@ export function classifyGeminiError(err, model) {
   return error;
 }
 
-export async function callGemini({ model, messages, apiKey }) {
+export async function callGemini({
+  model,
+  messages,
+  apiKey,
+  systemInstruction,
+  temperature,
+  responseFormat,
+}) {
   const ai = getGeminiClient(apiKey);
+  const activeSystemPrompt = systemInstruction || SYSTEM_PROMPT;
+  const isJsonExpected =
+    responseFormat === "json" ||
+    (systemInstruction && systemInstruction.includes("JSON"));
 
   const contents = [];
   let lastRole = null;
@@ -347,17 +361,22 @@ export async function callGemini({ model, messages, apiKey }) {
   let attempt = 0;
   const maxAttempts = 2; // At most 1 retry for transient network errors only
 
+  const requestConfig = {
+    systemInstruction: activeSystemPrompt,
+    temperature: typeof temperature === "number" ? temperature : 0.7,
+    maxOutputTokens: 8192,
+  };
+  if (isJsonExpected) {
+    requestConfig.responseMimeType = "application/json";
+  }
+
   while (attempt < maxAttempts) {
     attempt++;
     try {
       const response = await ai.models.generateContent({
         model,
         contents,
-        config: {
-          systemInstruction: SYSTEM_PROMPT,
-          temperature: 0.7,
-          maxOutputTokens: 2048,
-        },
+        config: requestConfig,
       });
 
       const replyText = response?.text;
@@ -377,28 +396,32 @@ export async function callGemini({ model, messages, apiKey }) {
         continue;
       }
 
-      // If a specific model (e.g. 3.8-flash) encounters temporary 503 high demand or 404,
-      // resiliently try gemini-3-flash-preview strictly within Gemini (never OpenAI)
-      if (
-        (err.status === 503 || String(err.message || "").includes("high demand") || err.status === 404) &&
-        model !== "gemini-3-flash-preview"
-      ) {
+      // If a specific model encounters temporary 503 high demand or 404,
+      // resiliently try an alternate free-tier model strictly within Gemini (never OpenAI)
+      const isOverloadedOrNotFound =
+        err.status === 503 ||
+        String(err.message || "").includes("high demand") ||
+        String(err.message || "").includes("503") ||
+        err.status === 404;
+
+      if (isOverloadedOrNotFound) {
+        const fallbackModel =
+          model === "gemini-3-flash-preview"
+            ? "gemini-3.5-flash-lite"
+            : "gemini-3-flash-preview";
+
         try {
           const fallbackRes = await ai.models.generateContent({
-            model: "gemini-3-flash-preview",
+            model: fallbackModel,
             contents,
-            config: {
-              systemInstruction: SYSTEM_PROMPT,
-              temperature: 0.7,
-              maxOutputTokens: 2048,
-            },
+            config: requestConfig,
           });
           const replyText = fallbackRes?.text;
           if (replyText && replyText.trim()) {
             return {
               content: replyText.trim(),
               provider: "gemini",
-              model: "gemini-3-flash-preview",
+              model: fallbackModel,
               usage: fallbackRes.usageMetadata || null,
             };
           }
@@ -412,11 +435,25 @@ export async function callGemini({ model, messages, apiKey }) {
   }
 }
 
-async function callOpenAI({ model, messages, apiKey }) {
+async function callOpenAI({
+  model,
+  messages,
+  apiKey,
+  systemInstruction,
+  temperature,
+  responseFormat,
+}) {
   const isReasoningModel = model.startsWith("o1") || model.startsWith("o3");
+  const activePrompt = systemInstruction || SYSTEM_PROMPT;
+  const isJsonExpected =
+    responseFormat === "json" ||
+    (systemInstruction && systemInstruction.includes("JSON"));
 
   const formattedMessages = [
-    { role: isReasoningModel ? "user" : "system", content: isReasoningModel ? `Instructions:\n${SYSTEM_PROMPT}` : SYSTEM_PROMPT },
+    {
+      role: isReasoningModel ? "user" : "system",
+      content: isReasoningModel ? `Instructions:\n${activePrompt}` : activePrompt,
+    },
     ...messages.map((m) => ({
       role: m.role === "assistant" ? "assistant" : "user",
       content: String(m.content || "").trim(),
@@ -432,7 +469,10 @@ async function callOpenAI({ model, messages, apiKey }) {
     payload.max_completion_tokens = 2500;
   } else {
     payload.max_tokens = 2048;
-    payload.temperature = 0.7;
+    payload.temperature = typeof temperature === "number" ? temperature : 0.7;
+    if (isJsonExpected) {
+      payload.response_format = { type: "json_object" };
+    }
   }
 
   const response = await fetch("https://api.openai.com/v1/chat/completions", {
@@ -471,7 +511,13 @@ async function callOpenAI({ model, messages, apiKey }) {
   };
 }
 
-async function callAnthropic({ model, messages, apiKey }) {
+async function callAnthropic({
+  model,
+  messages,
+  apiKey,
+  systemInstruction,
+  temperature,
+}) {
   // Anthropic Messages API expects `system` prompt top-level,
   // and `messages` must strictly alternate user/assistant.
   const formattedMessages = [];
@@ -498,9 +544,9 @@ async function callAnthropic({ model, messages, apiKey }) {
 
   const payload = {
     model,
-    system: SYSTEM_PROMPT,
+    system: systemInstruction || SYSTEM_PROMPT,
     max_tokens: 2048,
-    temperature: 0.7,
+    temperature: typeof temperature === "number" ? temperature : 0.7,
     messages: formattedMessages,
   };
 
@@ -541,9 +587,15 @@ async function callAnthropic({ model, messages, apiKey }) {
   };
 }
 
-async function callPerplexity({ model, messages, apiKey }) {
+async function callPerplexity({
+  model,
+  messages,
+  apiKey,
+  systemInstruction,
+  temperature,
+}) {
   const formattedMessages = [
-    { role: "system", content: SYSTEM_PROMPT },
+    { role: "system", content: systemInstruction || SYSTEM_PROMPT },
     ...messages.map((m) => ({
       role: m.role === "assistant" ? "assistant" : "user",
       content: String(m.content || "").trim(),
@@ -554,7 +606,7 @@ async function callPerplexity({ model, messages, apiKey }) {
     model,
     messages: formattedMessages,
     max_tokens: 2048,
-    temperature: 0.2,
+    temperature: typeof temperature === "number" ? temperature : 0.2,
   };
 
   const response = await fetch("https://api.perplexity.ai/chat/completions", {
@@ -598,7 +650,32 @@ async function callPerplexity({ model, messages, apiKey }) {
 // Common AI Gateway Interface
 // ---------------------------------------------------------------------------
 
-export async function generateAIResponse({ providerId, modelId, messages }) {
+let customAIHandler = null;
+
+export function setCustomAIHandler(handler) {
+  customAIHandler = handler;
+}
+
+export async function generateAIResponse({
+  providerId,
+  modelId,
+  messages,
+  systemInstruction,
+  temperature,
+  responseFormat,
+}) {
+  if (typeof customAIHandler === "function") {
+    const customResult = await customAIHandler({
+      providerId,
+      modelId,
+      messages,
+      systemInstruction,
+      temperature,
+      responseFormat,
+    });
+    if (customResult) return customResult;
+  }
+
   const { valid, provider, error } = validateProviderAndModel(providerId, modelId);
   if (!valid) {
     const err = new Error(error);
@@ -619,13 +696,39 @@ export async function generateAIResponse({ providerId, modelId, messages }) {
 
   switch (provider.id) {
     case "gemini":
-      return await callGemini({ model: modelId, messages, apiKey });
+      return await callGemini({
+        model: modelId,
+        messages,
+        apiKey,
+        systemInstruction,
+        temperature,
+        responseFormat,
+      });
     case "openai":
-      return await callOpenAI({ model: modelId, messages, apiKey });
+      return await callOpenAI({
+        model: modelId,
+        messages,
+        apiKey,
+        systemInstruction,
+        temperature,
+        responseFormat,
+      });
     case "anthropic":
-      return await callAnthropic({ model: modelId, messages, apiKey });
+      return await callAnthropic({
+        model: modelId,
+        messages,
+        apiKey,
+        systemInstruction,
+        temperature,
+      });
     case "perplexity":
-      return await callPerplexity({ model: modelId, messages, apiKey });
+      return await callPerplexity({
+        model: modelId,
+        messages,
+        apiKey,
+        systemInstruction,
+        temperature,
+      });
     default: {
       const err = new Error(`Unhandled provider adapter for ${provider.id}`);
       err.statusCode = 500;

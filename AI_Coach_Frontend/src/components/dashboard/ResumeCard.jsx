@@ -1,9 +1,12 @@
 import { useEffect, useRef, useState } from "react";
+import { Link, useNavigate } from "react-router-dom";
+import { apiRequest } from "../../services/api";
 import "../../styles/dashboard/resumeCard.css";
 
 const PERSONAS = ["Friendly HR", "Strict tech lead", "Bar raiser"];
 
 export default function ResumeCard({ xpProgress, starCount, user }) {
+  const navigate = useNavigate();
   const fileInputRef = useRef(null);
   const [dragging, setDragging] = useState(false);
   const [uploaded, setUploaded] = useState(false);
@@ -15,6 +18,36 @@ export default function ResumeCard({ xpProgress, starCount, user }) {
   const currentXp = xpProgress?.currentXp ?? 0;
   const targetXp = xpProgress?.targetXp ?? 500;
   const starsActive = Number(starCount ?? 3);
+
+  // Sync active resume state from backend on mount
+  useEffect(() => {
+    let isMounted = true;
+    const fetchCurrentResume = async () => {
+      const token = localStorage.getItem("token");
+      if (!token) return;
+      try {
+        const res = await apiRequest("/resume/latest", { token });
+        if (isMounted) {
+          if (res?.exists && res?.data) {
+            setUploaded(true);
+            setResumeMeta({
+              name: res.data.fileName,
+              meta: `${res.data.fileSize || "0.6 MB"} · uploaded`,
+            });
+          } else {
+            setUploaded(false);
+            setResumeMeta(null);
+          }
+        }
+      } catch (err) {
+        console.warn("Could not fetch active resume for dashboard card:", err);
+      }
+    };
+    fetchCurrentResume();
+    return () => {
+      isMounted = false;
+    };
+  }, []);
 
   useEffect(() => {
     const t = setTimeout(() => setXpWidth(targetWidth), 200);
@@ -29,6 +62,8 @@ export default function ResumeCard({ xpProgress, starCount, user }) {
       meta: `${sizeMb} MB · uploaded just now`,
     });
     setUploaded(true);
+    // Direct candidate to the comprehensive Resume Mock experience
+    navigate("/interview/resume");
   }
 
   function handleDragOver(e) {
@@ -45,16 +80,12 @@ export default function ResumeCard({ xpProgress, starCount, user }) {
     if (e.dataTransfer.files && e.dataTransfer.files[0]) {
       handleFile(e.dataTransfer.files[0]);
     } else {
-      setUploaded(true);
+      navigate("/interview/resume");
     }
   }
 
   function handleClickUpload() {
-    if (fileInputRef.current) {
-      fileInputRef.current.click();
-    } else {
-      setUploaded(true);
-    }
+    navigate("/interview/resume");
   }
 
   function handleFileChange(e) {
@@ -70,8 +101,12 @@ export default function ResumeCard({ xpProgress, starCount, user }) {
   return (
     <div className="panel">
       <div className="panel-title">
-        <h3>Resume-based mock</h3>
-        <span>New</span>
+        <Link to="/interview/resume" style={{ color: "inherit", textDecoration: "none" }}>
+          <h3>Resume-based mock</h3>
+        </Link>
+        <Link to="/interview/resume" style={{ textDecoration: "none" }}>
+          <span style={{ cursor: "pointer" }}>New</span>
+        </Link>
       </div>
 
       <input
@@ -99,7 +134,11 @@ export default function ResumeCard({ xpProgress, starCount, user }) {
       )}
 
       {uploaded && (
-        <div className="pdf-thumb">
+        <div
+          className="pdf-thumb"
+          style={{ cursor: "pointer" }}
+          onClick={() => navigate("/interview/resume")}
+        >
           <div className="icon">PDF</div>
           <div>
             <div className="name">{resumeMeta?.name || defaultResumeName}</div>
@@ -134,7 +173,10 @@ export default function ResumeCard({ xpProgress, starCount, user }) {
           <div
             key={persona}
             className={`persona-chip ${persona === activePersona ? "active" : ""}`}
-            onClick={() => setActivePersona(persona)}
+            onClick={() => {
+              setActivePersona(persona);
+              navigate("/interview/resume");
+            }}
           >
             {persona}
           </div>

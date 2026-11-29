@@ -22,6 +22,13 @@ dist-ssr/
 .env.*
 !.env.example
 
+# Lighthouse CI generated reports & local audit artifacts
+.lighthouseci/
+lighthouse-reports/
+lighthouse-reports-optimized/
+lighthouse-reports-auth/
+lighthouse-reports*.zip
+
 # Editor directories and files
 .vscode/*
 !.vscode/extensions.json

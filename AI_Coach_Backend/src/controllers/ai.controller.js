@@ -3,6 +3,7 @@ import {
   generateAIResponse,
   validateProviderAndModel,
 } from "../services/ai/providers.js";
+import ResumeAnalysis from "../models/ResumeAnalysis.js";
 
 // In-memory rate limiting per user: max 30 requests per 5-minute window
 const chatRateLimits = new Map();
@@ -200,7 +201,7 @@ export const chat = async (req, res, next) => {
     }
 
     // Sanitize & limit messages history to last 15 messages, max 8000 characters per message
-    const sanitizedMessages = messages.slice(-15).map((m) => {
+    let sanitizedMessages = messages.slice(-15).map((m) => {
       const content = String(m?.content || "").trim();
       const role = m?.role === "assistant" ? "assistant" : "user";
       return {
@@ -214,6 +215,41 @@ export const chat = async (req, res, next) => {
         success: false,
         message: "Message content cannot be empty.",
       });
+    }
+
+    // Contextual injection: inject Candidate's active Resume & ATS state if available
+    try {
+      const resumeDoc = await ResumeAnalysis.findOne({ userId }).sort({ updatedAt: -1 }).lean();
+      let contextSummary = "";
+      if (resumeDoc) {
+        contextSummary = `[SYSTEM CONTEXT - Candidate Profile & Active Resume State:
+- Active File: ${resumeDoc.fileName}
+- Target Role: ${resumeDoc.targetRole || "Software Development Engineer (SDE)"}
+- ATS Score: ${resumeDoc.atsScore}/100
+- Detected Skills: ${(resumeDoc.skillsDetected || []).join(", ") || "None detected"}
+- Top Strengths: ${(resumeDoc.resumeStrengths || []).slice(0, 3).join("; ")}
+- Improvement Areas: ${(resumeDoc.areasForImprovement || []).slice(0, 3).join("; ")}
+- Top Suggested Bullet Diff: "${resumeDoc.suggestedImprovements?.[0]?.current || ""}" -> "${resumeDoc.suggestedImprovements?.[0]?.suggested || ""}"]`;
+      } else {
+        contextSummary = `[SYSTEM CONTEXT - Candidate Profile & Resume State:
+- Active File: None. Candidate has NOT uploaded a resume yet.
+- Guidance: If candidate asks about their resume, ATS score, or project questions, explain that no resume is currently active and prompt them to upload their PDF/DOCX resume on the Resume-Based Mock page to get personalized analysis.]`;
+      }
+
+      // Prepend to earliest user message in current batch
+      const firstUserIdx = sanitizedMessages.findIndex((m) => m.role === "user");
+      if (firstUserIdx !== -1) {
+        sanitizedMessages = [
+          ...sanitizedMessages.slice(0, firstUserIdx),
+          {
+            role: "user",
+            content: `${contextSummary}\n\nCandidate Question: ${sanitizedMessages[firstUserIdx].content}`,
+          },
+          ...sanitizedMessages.slice(firstUserIdx + 1),
+        ];
+      }
+    } catch (e) {
+      // Non-blocking context lookup
     }
 
     const result = await generateAIResponse({

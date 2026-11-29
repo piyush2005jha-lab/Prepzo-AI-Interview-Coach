@@ -28,7 +28,7 @@ function getBadgeTone(label = "") {
   const lower = String(label).toLowerCase();
   if (lower === "excellent" || lower === "good") return "excellent";
   if (lower === "average") return "average";
-  if (lower === "poor" || lower === "low") return "poor";
+  if (lower === "poor" || lower === "low" || lower === "disqualified") return "poor";
   return "muted";
 }
 
@@ -123,6 +123,7 @@ export default function MockReport() {
   const questionEvaluations = report?.questionEvaluations || [];
   const codingReports = report?.codingReports || [];
   const cameraAnalysis = report?.cameraAnalysis || {};
+  const audioMetrics = report?.audioMetrics || null;
   const finalAiFeedback = report?.finalAiFeedback || {};
   const overallRubricSummary = report?.overallRubricSummary || null;
 
@@ -299,18 +300,44 @@ export default function MockReport() {
 
                   <div className="report-score-hero">
                     <div className="report-score-hero-value">
-                      {finalScoreDisplay.isAvailable
+                      {overview.disqualified
+                        ? "0%"
+                        : finalScoreDisplay.isAvailable
                         ? finalScoreDisplay.text
                         : "—"}
                     </div>
                     <div className="report-score-hero-meta">
                       <span className="report-score-hero-label">FINAL SCORE</span>
                       <span className="report-score-hero-rating">
-                        {overview.performanceLabel}
+                        {overview.disqualified ? "DISQUALIFIED" : overview.performanceLabel}
                       </span>
                     </div>
                   </div>
                 </div>
+
+                {overview.disqualified && (
+                  <div
+                    style={{
+                      marginTop: "14px",
+                      marginBottom: "14px",
+                      padding: "12px 16px",
+                      borderRadius: "10px",
+                      background: "rgba(248, 81, 73, 0.12)",
+                      border: "1px solid rgba(248, 81, 73, 0.45)",
+                      color: "#ff7b72",
+                      fontSize: "13px",
+                      lineHeight: "1.5",
+                    }}
+                  >
+                    <strong>Verdict: DISQUALIFIED</strong> —{" "}
+                    {overview.violationReason || "Strict interview integrity policy violation detected."}
+                    {typeof overview.rawTechnicalScore === "number" && (
+                      <span style={{ display: "block", color: "#d1d5db", fontSize: "12px", marginTop: "4px" }}>
+                        Raw Technical Score (Reference): {overview.rawTechnicalScore}/100 · Final Adjusted Interview Score: 0/100
+                      </span>
+                    )}
+                  </div>
+                )}
 
                 <div className="report-overview-grid">
                   <div className="report-meta-item">
@@ -684,6 +711,339 @@ export default function MockReport() {
                               </div>
                             </div>
 
+                            {/* Out-of-Context / Irrelevant Warning Banner */}
+                            {q.relevanceEvaluation &&
+                              (q.relevanceEvaluation.relevance?.isOutOfContext ||
+                                q.relevanceEvaluation.relevance?.status === "irrelevant" ||
+                                q.relevanceEvaluation.relevance?.status === "mostly_irrelevant" ||
+                                q.relevanceEvaluation.isKeywordStuffing ||
+                                q.relevanceEvaluation.promptInjectionDetected) && (
+                                <div className="report-out-of-context-banner" role="alert">
+                                  <div className="report-ooc-title">
+                                    ⚠{" "}
+                                    {q.relevanceEvaluation.promptInjectionDetected
+                                      ? "Prompt Injection / Adversarial Instruction Detected"
+                                      : q.relevanceEvaluation.isKeywordStuffing
+                                      ? "Keyword Stuffing Without Coherent Explanation"
+                                      : "Out-of-Context Response — Did Not Directly Address Question"}
+                                  </div>
+                                  <div className="report-ooc-text">
+                                    {q.relevanceEvaluation.feedbackMessage ||
+                                      "Your response did not directly address the interview question."}
+                                  </div>
+                                  {q.expectedConcepts?.length > 0 && (
+                                    <div className="report-ooc-expected">
+                                      <strong>Expected Concepts:</strong>{" "}
+                                      {q.expectedConcepts.join(", ")}
+                                    </div>
+                                  )}
+                                </div>
+                              )}
+
+                            {/* Answer Quality & Relevance Breakdown (100-Mark Unified Rubric) + Transcript Originality */}
+                            {(q.relevanceEvaluation || q.originality) && (
+                              <div className="report-originality-relevance-grid">
+                                {q.relevanceEvaluation?.relevance && (
+                                  <div className="report-quality-card">
+                                    <div className="report-quality-header">
+                                      <span className="report-q-block-label">
+                                        ANSWER QUALITY & RELEVANCE RUBRIC (100 MARKS)
+                                      </span>
+                                      <span
+                                        className={`report-badge ${
+                                          q.relevanceEvaluation.relevance.status === "relevant"
+                                            ? "good"
+                                            : q.relevanceEvaluation.relevance.status === "partially_relevant"
+                                            ? "average"
+                                            : "poor"
+                                        }`}
+                                      >
+                                        RELEVANCE:{" "}
+                                        {String(
+                                          q.relevanceEvaluation.relevance.status || "relevant"
+                                        )
+                                          .replace(/_/g, " ")
+                                          .toUpperCase()}
+                                      </span>
+                                    </div>
+                                    <div className="report-quality-dims">
+                                      <div className="report-quality-dim-row">
+                                        <span>Question Relevance</span>
+                                        <strong>
+                                          {q.relevanceEvaluation.relevance?.score ?? 0} / 20
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Technical Correctness</span>
+                                        <strong>
+                                          {q.relevanceEvaluation.technicalCorrectness?.score ?? 0} / 30
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Concept Coverage</span>
+                                        <strong>
+                                          {q.relevanceEvaluation.conceptCoverage?.score ?? 0} / 20
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Explanation Depth</span>
+                                        <strong>
+                                          {q.relevanceEvaluation.explanationDepth?.score ?? 0} / 15
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Clarity & Structure</span>
+                                        <strong>
+                                          {q.relevanceEvaluation.clarityAndStructure?.score ?? 0} / 10
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Logical Consistency</span>
+                                        <strong>
+                                          {q.relevanceEvaluation.logicalConsistency?.score ?? 0} / 5
+                                        </strong>
+                                      </div>
+                                    </div>
+                                    {q.relevanceEvaluation.relevance?.reason && (
+                                      <div className="report-quality-reason">
+                                        {q.relevanceEvaluation.relevance.reason}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+
+                                {q.originality && (
+                                  <div className="report-quality-card">
+                                    <div className="report-quality-header">
+                                      <span className="report-q-block-label">
+                                        TRANSCRIPT ORIGINALITY & PLAGIARISM ANALYSIS
+                                      </span>
+                                      <span
+                                        className={`report-badge ${
+                                          q.originality.isFlagged
+                                            ? "poor"
+                                            : q.originality.status === "completed" &&
+                                              q.originality.similarityScore < 45
+                                            ? "good"
+                                            : "muted"
+                                        }`}
+                                      >
+                                        {q.originality.displayLabel ||
+                                          q.originality.statusLabel ||
+                                          (q.originality.status === "pending"
+                                            ? "Originality analysis pending"
+                                            : q.originality.status === "insufficient_data"
+                                            ? "Insufficient comparison data"
+                                            : q.originality.status === "unavailable" || q.originality.status === "failed"
+                                            ? "Analysis unavailable"
+                                            : q.originality.isFlagged
+                                            ? "High similarity detected"
+                                            : "No matches detected")}
+                                      </span>
+                                    </div>
+
+                                    {/* SECTION A: Plagiarism & Similarity Metrics */}
+                                    <div className="report-quality-dims">
+                                      <div className="report-quality-dim-row">
+                                        <span>Similarity Score</span>
+                                        <strong>
+                                          {(q.originality.showSimilarityPercentage ||
+                                            q.originality.status === "completed") &&
+                                          typeof q.originality.similarityScore === "number"
+                                            ? `${q.originality.similarityScore}%`
+                                            : "N/A (No baseline)"}
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Analysis Confidence</span>
+                                        <strong>
+                                          {typeof q.originality.confidence === "number"
+                                            ? `${q.originality.confidence}%`
+                                            : "N/A"}
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Comparison Corpus</span>
+                                        <strong>
+                                          {typeof q.originality.comparisonSourceCount === "number"
+                                            ? `${q.originality.comparisonSourceCount} sources checked`
+                                            : q.originality.matchedSources?.length > 0
+                                            ? `${q.originality.matchedSources.length} records compared`
+                                            : "Question Bank & Sessions"}
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Retained Paste Rate</span>
+                                        <strong>
+                                          {typeof q.integrityEvaluation?.pastePercentage === "number"
+                                            ? `${q.integrityEvaluation.pastePercentage}%`
+                                            : "Unmeasured"}
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Integrity Risk</span>
+                                        <strong>
+                                          {q.integrityEvaluation?.integrityRiskLevel || "INCONCLUSIVE"}
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Independent Problem-Solving</span>
+                                        <strong>
+                                          {typeof q.integrityEvaluation?.independentProblemSolvingScore === "number"
+                                            ? `${q.integrityEvaluation.independentProblemSolvingScore}%`
+                                            : "Pending follow-up verification"}
+                                        </strong>
+                                      </div>
+                                      {typeof q.integrityEvaluation?.conceptualUnderstandingScore === "number" && (
+                                        <div className="report-quality-dim-row">
+                                          <span>Conceptual Understanding (Follow-Up)</span>
+                                          <strong>{q.integrityEvaluation.conceptualUnderstandingScore}%</strong>
+                                        </div>
+                                      )}
+                                      <div className="report-quality-dim-row">
+                                        <span>Matched Source Category</span>
+                                        <strong>
+                                          {q.integrityEvaluation?.similarityBreakdown?.matchedReference?.sourceProvenance ||
+                                            q.originality.matchedSourceCategory ||
+                                            "None"}
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Multi-Layer Structural Overlap</span>
+                                        <strong>
+                                          {q.originality.status === "completed"
+                                            ? `${q.originality.analysis?.sentenceOverlap ?? 0}% Snt / ${
+                                                q.originality.analysis?.ngramSimilarity ?? 0
+                                              }% N-gram`
+                                            : "N/A"}
+                                        </strong>
+                                      </div>
+                                      <div className="report-quality-dim-row">
+                                        <span>Semantic Projection / Embeddings</span>
+                                        <strong>
+                                          {q.originality.status === "completed"
+                                            ? typeof q.originality.analysis?.semanticSimilarity === "number"
+                                              ? `${q.originality.analysis.semanticSimilarity}%`
+                                              : "Unavailable"
+                                            : "N/A"}
+                                        </strong>
+                                      </div>
+                                    </div>
+
+                                    {/* SECTION B: Matched Sources & Concrete Evidence */}
+                                    {Array.isArray(q.originality.matchedSources) &&
+                                      q.originality.matchedSources.length > 0 && (
+                                        <div className="report-orig-section">
+                                          <span className="report-orig-section-title">
+                                            Matched Sources & Evidence
+                                          </span>
+                                          <div className="report-orig-sources-list">
+                                            {q.originality.matchedSources.map((ms, mIdx) => (
+                                              <div key={mIdx} className="report-orig-source-item">
+                                                <div className="report-orig-source-meta">
+                                                  <span>{ms.sourceCategory || ms.category}</span>
+                                                  <strong>{ms.similarityScore}% similarity</strong>
+                                                </div>
+                                                {ms.evidence && (
+                                                  <div className="report-orig-evidence-quote">
+                                                    "{ms.evidence}"
+                                                  </div>
+                                                )}
+                                              </div>
+                                            ))}
+                                          </div>
+                                        </div>
+                                      )}
+
+                                    {/* SECTION C: AI-Assisted Answer Pattern Analysis */}
+                                    {q.originality.aiPatternAnalysis && (
+                                      <div className="report-orig-section">
+                                        <span className="report-orig-section-title">
+                                          AI-Assisted Answer Pattern Analysis (Advisory Heuristics)
+                                        </span>
+                                        {q.originality.aiPatternAnalysis.status === "analyzed" ? (
+                                          <div className="report-pattern-box">
+                                            <div className="report-pattern-metrics">
+                                              <span>
+                                                Question Specificity:{" "}
+                                                <strong>
+                                                  {q.originality.aiPatternAnalysis.questionSpecificity}%
+                                                </strong>
+                                              </span>
+                                              <span>
+                                                Reasoning Depth:{" "}
+                                                <strong>
+                                                  {q.originality.aiPatternAnalysis.reasoningDepth}%
+                                                </strong>
+                                              </span>
+                                              <span>
+                                                Template Uniformity:{" "}
+                                                <strong>
+                                                  {q.originality.aiPatternAnalysis.templateSimilarity}%
+                                                </strong>
+                                              </span>
+                                            </div>
+
+                                            {q.originality.aiPatternAnalysis.patternIndicators?.length > 0 ? (
+                                              <div className="report-pattern-indicator-list">
+                                                {q.originality.aiPatternAnalysis.patternIndicators.map((pi, piIdx) => (
+                                                  <div key={piIdx} className="report-pattern-indicator">
+                                                    <span className="report-pattern-tag">
+                                                      [{String(pi.type).replace(/_/g, " ").toUpperCase()}]
+                                                    </span>
+                                                    <span>{pi.description}</span>
+                                                    {pi.evidence && (
+                                                      <span className="report-orig-evidence-quote">
+                                                        "{pi.evidence}"
+                                                      </span>
+                                                    )}
+                                                  </div>
+                                                ))}
+                                              </div>
+                                            ) : (
+                                              <div style={{ fontSize: "10.5px", color: "#8ec07c" }}>
+                                                Natural conversational variation observed with balanced concept density.
+                                              </div>
+                                            )}
+                                          </div>
+                                        ) : q.originality.aiPatternAnalysis.status === "insufficient_data" ? (
+                                          <div className="report-pattern-box" style={{ fontSize: "11px", color: "#888" }}>
+                                            {q.originality.aiPatternAnalysis.evidence?.[0] ||
+                                              "Insufficient answer length to perform structural pattern heuristics (minimum 12 words required)."}
+                                          </div>
+                                        ) : (
+                                          <div className="report-pattern-box" style={{ fontSize: "11px", color: "#888" }}>
+                                            Pattern analysis advisory temporarily unavailable for this response.
+                                          </div>
+                                        )}
+                                      </div>
+                                    )}
+
+                                    {/* SECTION D: Analysis Disclosures & Limitations */}
+                                    {Array.isArray(q.originality.limitations) &&
+                                      q.originality.limitations.length > 0 && (
+                                        <div className="report-orig-section">
+                                          <span className="report-orig-section-title">
+                                            System Limitations & Disclosures
+                                          </span>
+                                          <ul className="report-orig-limitations-list">
+                                            {q.originality.limitations.map((lim, lIdx) => (
+                                              <li key={lIdx}>{lim}</li>
+                                            ))}
+                                          </ul>
+                                        </div>
+                                      )}
+
+                                    {q.originality.explanation && (
+                                      <div className="report-quality-reason">
+                                        {q.originality.explanation}
+                                      </div>
+                                    )}
+                                  </div>
+                                )}
+                              </div>
+                            )}
+
                             {/* Strengths, Improvements, Incorrect Claims */}
                             {(q.strengths?.length > 0 ||
                               q.improvements?.length > 0 ||
@@ -754,7 +1114,7 @@ export default function MockReport() {
                               </div>
                             )}
 
-                            {/* Follow-up Question */}
+                            {/* Follow-up Question & Separate Evaluation */}
                             {q.followUpQuestion && (
                               <div className="report-q-block">
                                 <div className="report-q-block-label">
@@ -763,6 +1123,23 @@ export default function MockReport() {
                                 <div className="report-q-block-text">
                                   {q.followUpQuestion}
                                 </div>
+                                {q.followUpAnswer && (
+                                  <div style={{ marginTop: "8px", paddingTop: "8px", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+                                    <div className="report-q-block-label">CANDIDATE FOLLOW-UP RESPONSE</div>
+                                    <div className="report-q-block-text">{q.followUpAnswer}</div>
+                                  </div>
+                                )}
+                                {q.followUpEvaluation && (
+                                  <div style={{ marginTop: "8px", paddingTop: "8px", borderTop: "1px solid rgba(255,255,255,0.08)" }}>
+                                    <div className="report-q-block-label">
+                                      FOLLOW-UP EVALUATION (SEPARATE — ORIGINAL SCORE PRESERVED)
+                                      {typeof q.followUpEvaluation.score === "number" ? ` · ${q.followUpEvaluation.score}/100` : ""}
+                                    </div>
+                                    <div className="report-q-block-text">
+                                      {q.followUpEvaluation.feedback}
+                                    </div>
+                                  </div>
+                                )}
                               </div>
                             )}
 
@@ -1019,6 +1396,78 @@ export default function MockReport() {
                             </div>
                           </div>
 
+                          {cr.originality && (
+                            <div className="report-quality-card" style={{ marginTop: "12px" }}>
+                              <div className="report-quality-header">
+                                <span className="report-q-block-label">
+                                  CODE ORIGINALITY & PLAGIARISM ANALYSIS
+                                </span>
+                                <span
+                                  className={`report-badge ${
+                                    cr.originality.isFlagged || cr.reviewStatus === "pending_manual_review"
+                                      ? "poor"
+                                      : cr.originality.status === "completed" &&
+                                        cr.originality.similarityScore < 45
+                                      ? "good"
+                                      : "muted"
+                                  }`}
+                                >
+                                  {cr.originality.statusLabel ||
+                                    (cr.originality.status === "pending"
+                                      ? "Originality analysis pending"
+                                      : cr.originality.status === "insufficient_data"
+                                      ? "Insufficient comparison data"
+                                      : cr.originality.status === "unavailable" || cr.originality.status === "failed"
+                                      ? "Analysis unavailable"
+                                      : cr.originality.isFlagged
+                                      ? "High similarity detected"
+                                      : "No matches detected")}
+                                </span>
+                              </div>
+                              <div className="report-quality-dims">
+                                <div className="report-quality-dim-row">
+                                  <span>Similarity Score</span>
+                                  <strong>
+                                    {(cr.originality.showSimilarityPercentage ||
+                                      cr.originality.status === "completed") &&
+                                    typeof cr.originality.similarityScore === "number"
+                                      ? `${cr.originality.similarityScore}%`
+                                      : "N/A (No baseline)"}
+                                  </strong>
+                                </div>
+                                <div className="report-quality-dim-row">
+                                  <span>Confidence</span>
+                                  <strong>
+                                    {typeof cr.originality.confidence === "number"
+                                      ? `${cr.originality.confidence}%`
+                                      : "N/A"}
+                                  </strong>
+                                </div>
+                                <div className="report-quality-dim-row">
+                                  <span>Matched Source Category</span>
+                                  <strong>{cr.originality.matchedSourceCategory || "None"}</strong>
+                                </div>
+                                <div className="report-quality-dim-row">
+                                  <span>Token / AST Similarity</span>
+                                  <strong>
+                                    {cr.originality.status === "completed"
+                                      ? `${cr.originality.analysis?.tokenSimilarity ?? 0}% / ${
+                                          typeof cr.originality.analysis?.astSimilarity === "number"
+                                            ? `${cr.originality.analysis.astSimilarity}%`
+                                            : "Unavailable"
+                                        }`
+                                      : "N/A"}
+                                  </strong>
+                                </div>
+                              </div>
+                              {cr.originality.explanation && (
+                                <div className="report-quality-reason">
+                                  {cr.originality.explanation}
+                                </div>
+                              )}
+                            </div>
+                          )}
+
                           {cr.codeQualitySuggestions?.length > 0 && (
                             <div className="report-list-box improvements">
                               <div className="report-list-title">
@@ -1202,6 +1651,56 @@ export default function MockReport() {
                     </div>
                   </div>
                 )}
+
+                {/* Voice & Acoustic Telemetry */}
+                <div style={{ marginTop: "24px" }}>
+                  <div className="report-eyebrow" style={{ marginBottom: "10px" }}>
+                    VOICE & ACOUSTIC TELEMETRY (MEASURED AUDIO SIGNALS)
+                  </div>
+                  {audioMetrics?.isMeasured ? (
+                    <div className="report-camera-grid">
+                      <div className="report-perf-card">
+                        <span className="report-perf-label">SPEAKING PACE</span>
+                        <div className="report-perf-val">{audioMetrics.wpm || 0} WPM</div>
+                        <span className="report-perf-sub">
+                          {audioMetrics.wpm >= 120 && audioMetrics.wpm <= 165
+                            ? "Optimal Pace (120-165 WPM)"
+                            : audioMetrics.wpm > 165
+                            ? "Fast Paced (>165 WPM)"
+                            : "Deliberate Pace (<120 WPM)"}
+                        </span>
+                      </div>
+
+                      <div className="report-perf-card">
+                        <span className="report-perf-label">PAUSES & GAPS</span>
+                        <div className="report-perf-val">{audioMetrics.pauseCount || 0}</div>
+                        <span className="report-perf-sub">
+                          {audioMetrics.longPauseCount || 0} extended pauses (&gt; 2s)
+                        </span>
+                      </div>
+
+                      <div className="report-perf-card">
+                        <span className="report-perf-label">VERBAL FILLERS</span>
+                        <div className="report-perf-val">{audioMetrics.fillerWordCount || 0}</div>
+                        <span className="report-perf-sub">
+                          {audioMetrics.fillerWords?.length > 0
+                            ? audioMetrics.fillerWords.slice(0, 3).join(", ")
+                            : "None detected"}
+                        </span>
+                      </div>
+
+                      <div className="report-perf-card">
+                        <span className="report-perf-label">SPEECH CONTINUITY</span>
+                        <div className="report-perf-val">{audioMetrics.speechContinuityScore || 100}%</div>
+                        <span className="report-perf-sub">Acoustic fluency consistency</span>
+                      </div>
+                    </div>
+                  ) : (
+                    <div className="report-empty-panel">
+                      Voice mode audio telemetry was not measured during this interview session.
+                    </div>
+                  )}
+                </div>
               </div>
 
               {/* =========================================================

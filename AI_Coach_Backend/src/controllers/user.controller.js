@@ -7,7 +7,9 @@ import User from "../models/User.js";
 export const getCurrentUser = async (req, res) => {
   try {
     const userId = req.user.userId || req.user.id || req.user._id;
-    const user = await User.findById(userId).select("-password -resetOtpHash -resetTokenHash");
+    const user = await User.findById(userId)
+      .select("-password -resetOtpHash -resetTokenHash")
+      .lean();
 
     if (!user) {
       return res.status(404).json({
@@ -71,7 +73,7 @@ export const updateCurrentUser = async (req, res) => {
     }
 
     // Update name
-    if (name) {
+    if (typeof name === "string" && name.trim()) {
       user.name = name.trim();
     }
 
@@ -102,14 +104,22 @@ export const updateCurrentUser = async (req, res) => {
     }
 
     // Update email
-    if (email) {
+    if (email !== undefined) {
+      if (typeof email !== "string" || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email.trim())) {
+        return res.status(400).json({
+          success: false,
+          message: "Enter a valid email address",
+        });
+      }
       const normalizedEmail = email.toLowerCase().trim();
 
       // Check if another user already has this email
       const existingUser = await User.findOne({
         email: normalizedEmail,
         _id: { $ne: user._id },
-      });
+      })
+        .select("_id")
+        .lean();
 
       if (existingUser) {
         return res.status(409).json({

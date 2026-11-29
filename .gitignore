@@ -1,0 +1,88 @@
+# ==============================================================================
+# Prepzo AI Interview Coach — Root .gitignore
+# ==============================================================================
+
+# Environment variables & secrets (keep sanitized .env.example files)
+.env
+.env.*
+!.env.example
+!**/.env.example
+
+# Dependencies
+node_modules/
+**/node_modules/
+
+# Build outputs & caches
+dist/
+build/
+**/dist/
+**/build/
+.vite/
+.cache/
+.parcel-cache/
+.scannerwork/
+__pycache__/
+**/__pycache__/
+*.pyc
+*.pyo
+
+# Logs & temporary files
+*.log
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+tmp/
+temp/
+*.tmp
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# Generated test, coverage, Lighthouse, Newman & JMeter reports
+reports/
+coverage/
+**/coverage/
+AI_Coach_Frontend/lighthouse-reports-baseline/
+tests/jmeter/users.csv
+tests/postman/prepzo.postman_environment.json
+
+# User uploads & runtime PII
+AI_Coach_Backend/uploads/
+
+# Raw third-party datasets, cloned reference repos & generated local audit dumps
+# (Preserves THIRD_PARTY_LICENSES.json for MIT attribution)
+AI_Coach_Backend/data/question-bank/raw/
+AI_Coach_Backend/data/question-bank/backup/
+AI_Coach_Backend/data/question-bank/processed/*.json
+AI_Coach_Backend/data/question-bank/processed/*.md
+AI_Coach_Backend/data/question-bank/processed/*.log
+!AI_Coach_Backend/data/question-bank/processed/THIRD_PARTY_LICENSES.json
+
+# Ad-hoc local diagnostic scripts & legacy one-off debug scripts
+# (Canonical unit & regression tests live in AI_Coach_Backend/tests/ & AI_Coach_Frontend/tests/)
+AI_Coach_Backend/scripts/inspect-db-diagnostics.mjs
+AI_Coach_Backend/scripts/diagnose-remaining-failures.mjs
+AI_Coach_Backend/scripts/check-gemini-models.mjs
+AI_Coach_Backend/test-dsa-coding-engine.mjs
+AI_Coach_Backend/test-dsa-execution-bugfix.mjs
+AI_Coach_Backend/test-dynamic-resumes.mjs
+AI_Coach_Backend/test-emergency-ai-detection.mjs
+AI_Coach_Backend/test-evaluation-system-audit.mjs
+AI_Coach_Backend/test-lifecycle-e2e-regression.mjs
+AI_Coach_Backend/test-originality-and-relevance.mjs
+AI_Coach_Backend/test-originality-production.mjs
+AI_Coach_Backend/test-phase9-e2e.mjs
+AI_Coach_Backend/test-priority-regression-suite.mjs
+AI_Coach_Frontend/test-frontend-blank-screen-fix.mjs
+
+# Internal development audit reports (kept locally, excluded from public repo)
+API_INVENTORY.md
+FULL_STACK_ENGINEERING_AUDIT_REPORT.md
+PERFORMANCE_OPTIMIZATION_REPORT.md
+
+# IDE / Editor configs
+.vscode/*
+!.vscode/extensions.json
+.idea/

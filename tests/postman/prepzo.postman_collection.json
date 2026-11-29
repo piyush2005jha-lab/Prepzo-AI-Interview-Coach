@@ -1,0 +1,395 @@
+{
+  "info": {
+    "_postman_id": "a7f1c930-prepzo-v21-api-suite",
+    "name": "Prepzo Backend API Test Suite",
+    "description": "Comprehensive automated REST API, Auth, Authorization, and Security test suite for Prepzo (Postman v2.1 / Newman compatible). Excludes externally billed AI endpoints.",
+    "schema": "https://schema.getpostman.com/json/collection/v2.1.0/collection.json"
+  },
+  "variable": [
+    { "key": "baseUrl", "value": "http://localhost:5000/api" },
+    { "key": "testEmail", "value": "" },
+    { "key": "testPassword", "value": "" },
+    { "key": "testName", "value": "Prepzo API Test User" },
+    { "key": "authToken", "value": "" },
+    { "key": "createdInterviewId", "value": "" },
+    { "key": "sampleQuestionKey", "value": "DSA-LC-1" }
+  ],
+  "item": [
+    {
+      "name": "01. Health & Public Discovery",
+      "item": [
+        {
+          "name": "GET /health — Backend & DB health",
+          "request": { "method": "GET", "url": "{{baseUrl}}/health" },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('JSON content-type', () => pm.expect(pm.response.headers.get('Content-Type')).to.include('application/json'));",
+              "const body = pm.response.json();",
+              "pm.test('Health payload valid', () => { pm.expect(body.success).to.eql(true); pm.expect(body.status).to.eql('healthy'); pm.expect(body.database).to.be.an('object'); });"
+            ]}
+          }]
+        },
+        {
+          "name": "GET /ai/health — AI provider config health (non-billed)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/ai/health" },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('No API keys exposed in response', () => pm.expect(pm.response.text()).to.not.match(/sk-|AIza/i));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET /questions/summary — Public question bank summary",
+          "request": { "method": "GET", "url": "{{baseUrl}}/questions/summary" },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Response indicates success', () => pm.expect(body.success).to.eql(true));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET /questions?limit=5 — Sanitized public question list",
+          "request": { "method": "GET", "url": "{{baseUrl}}/questions?limit=5" },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Does not leak hiddenTestCases', () => pm.expect(pm.response.text()).to.not.include('hiddenTestCases'));",
+              "if (Array.isArray(body.questions) && body.questions[0]?.questionKey) { pm.collectionVariables.set('sampleQuestionKey', body.questions[0].questionKey); }"
+            ]}
+          }]
+        },
+        {
+          "name": "GET /questions/NONEXISTENT-KEY-999 — 404 expected",
+          "request": { "method": "GET", "url": "{{baseUrl}}/questions/NONEXISTENT-KEY-999" },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+              "pm.test('Consistent error schema', () => pm.expect(pm.response.json().success).to.eql(false));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET /nonexistent-route — 404 consistent JSON",
+          "request": { "method": "GET", "url": "{{baseUrl}}/nonexistent-route-check" },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 404', () => pm.response.to.have.status(404));",
+              "pm.test('Success is false', () => pm.expect(pm.response.json().success).to.eql(false));"
+            ]}
+          }]
+        }
+      ]
+    },
+    {
+      "name": "02. Authentication & Security",
+      "item": [
+        {
+          "name": "POST /auth/register — Invalid payload (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"\",\"email\":\"not-an-email\",\"password\":\"123\"}" },
+            "url": "{{baseUrl}}/auth/register"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 400', () => pm.response.to.have.status(400));",
+              "pm.test('Success is false', () => pm.expect(pm.response.json().success).to.eql(false));"
+            ]}
+          }]
+        },
+        {
+          "name": "POST /auth/register — Register test account (201 or 409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"{{testName}}\",\"email\":\"{{testEmail}}\",\"password\":\"{{testPassword}}\"}" },
+            "url": "{{baseUrl}}/auth/register"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 201 or 409', () => pm.expect([201, 409]).to.include(pm.response.code));",
+              "pm.test('Never returns password hash', () => pm.expect(pm.response.text()).to.not.include('$2b$'));"
+            ]}
+          }]
+        },
+        {
+          "name": "POST /auth/register — Duplicate registration (409)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"name\":\"{{testName}}\",\"email\":\"{{testEmail}}\",\"password\":\"{{testPassword}}\"}" },
+            "url": "{{baseUrl}}/auth/register"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 409 Conflict', () => pm.response.to.have.status(409));"
+            ]}
+          }]
+        },
+        {
+          "name": "POST /auth/login — Missing credentials (400)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{}" },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 400', () => pm.response.to.have.status(400));"
+            ]}
+          }]
+        },
+        {
+          "name": "POST /auth/login — Incorrect password (401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{testEmail}}\",\"password\":\"WrongPassword!999\"}" },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));",
+              "pm.test('No token returned', () => pm.expect(pm.response.json().token).to.be.undefined);"
+            ]}
+          }]
+        },
+        {
+          "name": "POST /auth/login — NoSQL injection payload rejected (401)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":{\"$ne\":\"\"},\"password\":{\"$ne\":\"\"}}" },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('NoSQL injection rejected (400 or 401)', () => pm.expect([400, 401]).to.include(pm.response.code));"
+            ]}
+          }]
+        },
+        {
+          "name": "POST /auth/login — Valid credentials & capture JWT (200)",
+          "request": {
+            "method": "POST",
+            "header": [{ "key": "Content-Type", "value": "application/json" }],
+            "body": { "mode": "raw", "raw": "{\"email\":\"{{testEmail}}\",\"password\":\"{{testPassword}}\"}" },
+            "url": "{{baseUrl}}/auth/login"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Returns JWT and sanitized user', () => {",
+              "  pm.expect(body.success).to.eql(true);",
+              "  pm.expect(body.token).to.be.a('string').and.not.be.empty;",
+              "  pm.expect(body.user.password).to.be.undefined;",
+              "});",
+              "pm.collectionVariables.set('authToken', body.token);"
+            ]}
+          }]
+        },
+        {
+          "name": "GET /auth/me — Valid JWT (200)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": "{{baseUrl}}/auth/me"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('User matches test email', () => pm.expect(pm.response.json().user.email).to.eql(pm.variables.get('testEmail').toLowerCase()));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET /auth/me — Missing JWT (401)",
+          "request": { "method": "GET", "url": "{{baseUrl}}/auth/me" },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+            ]}
+          }]
+        },
+        {
+          "name": "GET /auth/me — Invalid JWT (401)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer invalid.jwt.token" }],
+            "url": "{{baseUrl}}/auth/me"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 401', () => pm.response.to.have.status(401));"
+            ]}
+          }]
+        }
+      ]
+    },
+    {
+      "name": "03. User Profile & Dashboard",
+      "item": [
+        {
+          "name": "GET /users/me — Current user profile",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": "{{baseUrl}}/users/me"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "pm.test('Password field omitted', () => pm.expect(pm.response.json().user?.password).to.be.undefined);"
+            ]}
+          }]
+        },
+        {
+          "name": "GET /dashboard/summary — Authenticated dashboard payload",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }],
+            "url": "{{baseUrl}}/dashboard/summary?tzOffset=-330"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Status is 200', () => pm.response.to.have.status(200));",
+              "const body = pm.response.json();",
+              "pm.test('Contains dashboard summary sections', () => { pm.expect(body.success).to.eql(true); pm.expect(body.stats).to.be.an('object'); });"
+            ]}
+          }]
+        }
+      ]
+    },
+    {
+      "name": "04. Analytics",
+      "item": [
+        {
+          "name": "GET /analytics/overview",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/analytics/overview" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /analytics/trends?days=30",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/analytics/trends?days=30" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /analytics/track-performance",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/analytics/track-performance" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /analytics/recent-sessions",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/analytics/recent-sessions" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /analytics/question-types",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/analytics/question-types" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /analytics/recommended-mock",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/analytics/recommended-mock" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "05. Interviews & Mock History",
+      "item": [
+        {
+          "name": "GET /interviews/topics",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/interviews/topics" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /interviews — Paginated history",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/interviews?page=1&limit=10" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /interviews/stats",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/interviews/stats" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /interviews/invalid-id — Invalid ObjectId (400 or 404)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/interviews/not-a-valid-objectid" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 400 or 404', () => pm.expect([400, 404]).to.include(pm.response.code));"] } }]
+        },
+        {
+          "name": "GET /interviews/000000000000000000000000 — Nonexistent ObjectId (404)",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/interviews/000000000000000000000000" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 404', () => pm.response.to.have.status(404));"] } }]
+        }
+      ]
+    },
+    {
+      "name": "06. AI Insights, Achievements, Resources & Settings",
+      "item": [
+        {
+          "name": "GET /ai-insights/overview",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/ai-insights/overview" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /achievements",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/achievements" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /resources",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/resources" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /settings",
+          "request": { "method": "GET", "header": [{ "key": "Authorization", "value": "Bearer {{authToken}}" }], "url": "{{baseUrl}}/settings" },
+          "event": [{ "listen": "test", "script": { "type": "text/javascript", "exec": ["pm.test('Status is 200', () => pm.response.to.have.status(200));"] } }]
+        },
+        {
+          "name": "GET /health — Unauthorized CORS origin blocked (403)",
+          "request": {
+            "method": "GET",
+            "header": [{ "key": "Origin", "value": "https://unauthorized-attacker.example" }],
+            "url": "{{baseUrl}}/health"
+          },
+          "event": [{
+            "listen": "test",
+            "script": { "type": "text/javascript", "exec": [
+              "pm.test('Unauthorized CORS origin returns 403', () => pm.response.to.have.status(403));",
+              "pm.test('No Access-Control-Allow-Origin header', () => pm.expect(pm.response.headers.get('Access-Control-Allow-Origin')).to.be.undefined);"
+            ]}
+          }]
+        }
+      ]
+    }
+  ]
+}

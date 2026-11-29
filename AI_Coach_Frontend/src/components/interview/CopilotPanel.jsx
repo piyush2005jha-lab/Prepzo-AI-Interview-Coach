@@ -1,5 +1,5 @@
 import CameraAnalysis from "./CameraAnalysis";
-import { HelpCircle, TrendingUp, Sparkles, X } from "lucide-react";
+import { HelpCircle, TrendingUp, Sparkles, X, Send, RotateCcw, CheckCircle2, AlertCircle } from "lucide-react";
 
 const DEFAULT_FOLLOWUPS = [
   "How would you handle a hot key that suddenly goes viral?",
@@ -21,6 +21,10 @@ export default function CopilotPanel({
   onImproveAnswer,
   onGenerateResponse,
   onFollowupClick,
+  followUpState = null,
+  onFollowUpDraftChange,
+  onSubmitFollowUp,
+  onCancelFollowUp,
 }) {
   return (
     <aside className="iv-copilot">
@@ -99,16 +103,163 @@ export default function CopilotPanel({
       <div className="iv-copilot-section">
         <div className="iv-label">Suggested Follow-ups</div>
 
-        {followups?.map((question, index) => (
-          <button
-            key={index}
-            type="button"
-            className="iv-followup-chip"
-            onClick={() => onFollowupClick?.(question)}
+        {followups?.map((question, index) => {
+          const isSelected = followUpState?.selectedQuestion === question;
+          return (
+            <button
+              key={index}
+              type="button"
+              className="iv-followup-chip"
+              disabled={Boolean(followUpState?.submitted) && !isSelected}
+              style={
+                isSelected
+                  ? { borderColor: "var(--iv-gold, #C89B3C)", background: "rgba(200, 155, 60, 0.14)" }
+                  : undefined
+              }
+              onClick={() => onFollowupClick?.(question)}
+            >
+              {question}
+            </button>
+          );
+        })}
+
+        {/* Interactive Follow-Up Response & Evaluation Box */}
+        {followUpState?.selectedQuestion && (
+          <div
+            style={{
+              marginTop: "10px",
+              padding: "12px",
+              borderRadius: "10px",
+              background: "rgba(255, 255, 255, 0.03)",
+              border: "1px solid rgba(200, 155, 60, 0.28)",
+            }}
           >
-            {question}
-          </button>
-        ))}
+            <div style={{ display: "flex", justifyContent: "space-between", alignItems: "center", marginBottom: "6px" }}>
+              <span style={{ fontSize: "11px", fontWeight: 700, color: "var(--iv-gold, #C89B3C)" }}>
+                FOLLOW-UP PROBE
+              </span>
+              {!followUpState.submitted && !followUpState.submitting && (
+                <button
+                  type="button"
+                  onClick={onCancelFollowUp}
+                  style={{ background: "none", border: "none", color: "#aaa", cursor: "pointer", padding: "2px" }}
+                  title="Close follow-up"
+                >
+                  <X size={12} />
+                </button>
+              )}
+            </div>
+
+            <div style={{ fontSize: "12px", color: "var(--iv-text-light, #eee)", marginBottom: "8px", lineHeight: 1.4 }}>
+              {followUpState.selectedQuestion}
+            </div>
+
+            {!followUpState.submitted ? (
+              <>
+                <textarea
+                  value={followUpState.draftAnswer || ""}
+                  onChange={(e) => onFollowUpDraftChange?.(e.target.value)}
+                  disabled={Boolean(followUpState.submitting)}
+                  placeholder="Write your follow-up explanation..."
+                  rows={3}
+                  style={{
+                    width: "100%",
+                    boxSizing: "border-box",
+                    borderRadius: "8px",
+                    padding: "8px 10px",
+                    fontSize: "12px",
+                    background: "rgba(0, 0, 0, 0.25)",
+                    color: "#f5f5f5",
+                    border: "1px solid rgba(255, 255, 255, 0.14)",
+                    resize: "vertical",
+                    marginBottom: "8px",
+                  }}
+                />
+
+                {followUpState.error && (
+                  <div
+                    style={{
+                      display: "flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      fontSize: "11.5px",
+                      color: "#f87171",
+                      marginBottom: "8px",
+                    }}
+                  >
+                    <AlertCircle size={13} />
+                    <span>{followUpState.error}</span>
+                  </div>
+                )}
+
+                <div style={{ display: "flex", gap: "8px", alignItems: "center" }}>
+                  <button
+                    type="button"
+                    disabled={
+                      Boolean(followUpState.submitting) ||
+                      !String(followUpState.draftAnswer || "").trim()
+                    }
+                    onClick={() => onSubmitFollowUp?.()}
+                    style={{
+                      display: "inline-flex",
+                      alignItems: "center",
+                      gap: "6px",
+                      padding: "6px 12px",
+                      borderRadius: "8px",
+                      border: "none",
+                      background: "var(--iv-gold, #C89B3C)",
+                      color: "#111",
+                      fontSize: "12px",
+                      fontWeight: 600,
+                      cursor: followUpState.submitting ? "wait" : "pointer",
+                      opacity:
+                        followUpState.submitting || !String(followUpState.draftAnswer || "").trim()
+                          ? 0.6
+                          : 1,
+                    }}
+                  >
+                    {followUpState.error && followUpState.retryable ? (
+                      <>
+                        <RotateCcw size={13} />
+                        {followUpState.submitting ? "Retrying..." : "Retry"}
+                      </>
+                    ) : (
+                      <>
+                        <Send size={13} />
+                        {followUpState.submitting ? "Evaluating..." : "Submit Follow-up"}
+                      </>
+                    )}
+                  </button>
+                </div>
+              </>
+            ) : (
+              <div
+                style={{
+                  marginTop: "6px",
+                  padding: "10px",
+                  borderRadius: "8px",
+                  background: "rgba(72, 187, 120, 0.08)",
+                  border: "1px solid rgba(72, 187, 120, 0.3)",
+                }}
+              >
+                <div style={{ display: "flex", alignItems: "center", justifyContent: "space-between", marginBottom: "6px" }}>
+                  <span style={{ display: "inline-flex", alignItems: "center", gap: "5px", fontSize: "11.5px", fontWeight: 700, color: "#48bb78" }}>
+                    <CheckCircle2 size={13} />
+                    Follow-Up Evaluated
+                  </span>
+                  {typeof followUpState.evaluation?.score === "number" && (
+                    <span style={{ fontSize: "12px", fontWeight: 700, color: "var(--iv-gold, #C89B3C)" }}>
+                      {followUpState.evaluation.score}/100
+                    </span>
+                  )}
+                </div>
+                <div style={{ fontSize: "12px", color: "#e5e7eb", lineHeight: 1.45 }}>
+                  {followUpState.evaluation?.feedback || "Follow-up response recorded separately (original question score preserved)."}
+                </div>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
       {/* Hint */}

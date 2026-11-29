@@ -9,9 +9,44 @@ import ImprovementPlan from "./ImprovementPlan";
 import WeakAreas from "./WeakAreas";
 import InterviewStats from "./InterviewStats";
 import { analyticsService } from "../../services/analyticsService";
+import { apiRequest } from "../../services/api";
 
+function getStoredUser() {
+  try {
+    const raw = localStorage.getItem("user");
+    return raw ? JSON.parse(raw) : null;
+  } catch {
+    return null;
+  }
+}
 
 function AnalyticsSidebar() {
+  const [user, setUser] = useState(() => getStoredUser());
+
+  useEffect(() => {
+    const token = localStorage.getItem("token");
+    if (!token) return;
+    const controller = new AbortController();
+    apiRequest("/users/profile", { token, signal: controller.signal })
+      .then((res) => {
+        if (res?.user) {
+          setUser(res.user);
+          try {
+            localStorage.setItem("user", JSON.stringify(res.user));
+          } catch {}
+        }
+      })
+      .catch((err) => {
+        if (err?.name !== "AbortError") {
+          // Non-fatal sidebar profile refresh failure
+        }
+      });
+    return () => controller.abort();
+  }, []);
+
+  const userName = user?.name || user?.username || "Candidate";
+  const userSubtitle = user?.education || user?.targetRole || (user?.role ? `${user.role} Track` : "Engineering Track");
+
   const menu = [
     { label: "Dashboard", path: "/dashboard" },
     { label: "Interviews", path: "/interview" },
@@ -39,9 +74,9 @@ function AnalyticsSidebar() {
 
       {/* PROFILE */}
       <div className="analytics-profile">
-        <h3>Piyush Jha</h3>
+        <h3>{userName}</h3>
 
-        <p>B.Tech · AI / ML specialisation</p>
+        <p>{userSubtitle}</p>
 
         <div className="analytics-pro">
           PRO MEMBER
@@ -97,25 +132,32 @@ function Copilot() {
   const [recLoading, setRecLoading] = useState(true);
 
   useEffect(() => {
+    let active = true;
     const token = localStorage.getItem("token");
+    if (!token) {
+      setInsightsLoading(false);
+      setQtLoading(false);
+      setRecLoading(false);
+      return;
+    }
 
-    // Load AI insights
+    // Load AI insights, question types, and recommendation in parallel
     analyticsService.getInsights(token)
-      .then((data) => setInsights(Array.isArray(data) ? data : []))
-      .catch((e) => { console.error("Insights error:", e); setInsights([]); })
-      .finally(() => setInsightsLoading(false));
+      .then((data) => { if (active) setInsights(Array.isArray(data) ? data : []); })
+      .catch((e) => { if (active) { console.error("Insights error:", e); setInsights([]); } })
+      .finally(() => { if (active) setInsightsLoading(false); });
 
-    // Load question types
     analyticsService.getQuestionTypes(token)
-      .then((data) => setQuestionTypes(Array.isArray(data) ? data : []))
-      .catch((e) => { console.error("Question types error:", e); setQuestionTypes([]); })
-      .finally(() => setQtLoading(false));
+      .then((data) => { if (active) setQuestionTypes(Array.isArray(data) ? data : []); })
+      .catch((e) => { if (active) { console.error("Question types error:", e); setQuestionTypes([]); } })
+      .finally(() => { if (active) setQtLoading(false); });
 
-    // Load recommendation
     analyticsService.getRecommendedMock(token)
-      .then((data) => setRecommended(data))
-      .catch((e) => { console.error("Recommended mock error:", e); })
-      .finally(() => setRecLoading(false));
+      .then((data) => { if (active) setRecommended(data); })
+      .catch((e) => { if (active) console.error("Recommended mock error:", e); })
+      .finally(() => { if (active) setRecLoading(false); });
+
+    return () => { active = false; };
   }, []);
 
   const getInsightColor = (type) => {

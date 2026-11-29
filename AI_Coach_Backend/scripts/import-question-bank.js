@@ -16,11 +16,13 @@ import dns from "node:dns";
 import process from "node:process";
 import { fileURLToPath } from "node:url";
 import dotenv from "dotenv";
+import { classifyQuestionDomain } from "../src/services/dsaQuestionValidator.service.js";
 
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const BACKEND_ROOT = path.resolve(__dirname, "..");
 const RAW_DIR = path.join(BACKEND_ROOT, "data", "question-bank", "raw");
+const CURATED_DIR = path.join(BACKEND_ROOT, "data", "question-bank", "curated");
 const PROCESSED_DIR = path.join(BACKEND_ROOT, "data", "question-bank", "processed");
 
 dotenv.config({ path: path.join(BACKEND_ROOT, ".env") });
@@ -259,6 +261,25 @@ function loadLeetCodeDSA() {
   const accIdx = headers.indexOf("Acceptance");
   const linkIdx = headers.indexOf("Leetcode Question Link");
 
+  // Cross-reference merged_problems.json (if present) so SQL, Database, Shell, and Pandas
+  // problems are never misclassified as DSA coding questions.
+  const mergedById = new Map();
+  const mergedBySlug = new Map();
+  const mergedPath = path.join(RAW_DIR, "dsa", "merged_problems.json");
+  if (fs.existsSync(mergedPath)) {
+    try {
+      const rawMerged = JSON.parse(fs.readFileSync(mergedPath, "utf-8"));
+      const mList = rawMerged.questions || rawMerged;
+      for (const p of mList) {
+        if (p.frontend_id) mergedById.set(String(p.frontend_id), p);
+        if (p.problem_id) mergedById.set(String(p.problem_id), p);
+        if (p.problem_slug) mergedBySlug.set(p.problem_slug.toLowerCase(), p);
+      }
+    } catch (_err) {
+      // ignore optional metadata enrichment
+    }
+  }
+
   const results = [];
   for (let i = 1; i < rows.length; i++) {
     const row = rows[i];
@@ -276,19 +297,30 @@ function loadLeetCodeDSA() {
     const topic = cleanText(row[typeIdx]) || "Data Structures";
     const num = cleanText(row[idIdx]) || String(i);
     const link = cleanText(row[linkIdx]);
+    const slugMatch = link.match(/problems\/([^\/\?#]+)/);
+    const slug = slugMatch ? slugMatch[1].toLowerCase() : "";
+    const sourceMeta = mergedBySlug.get(slug) || mergedById.get(num) || null;
+
+    const domain = classifyQuestionDomain(
+      { questionText: title, topic, description: sourceMeta?.description || "" },
+      sourceMeta
+    );
+    const isDsaEligible = domain.isDsaEligible;
 
     results.push({
       externalId: `DSA-LC-${num}`,
       questionText: title,
-      category: "Data Structures & Algorithms",
-      topic: topic,
+      category: isDsaEligible ? "Data Structures & Algorithms" : domain.suggestedCategory,
+      topic: isDsaEligible ? topic : domain.suggestedCategory,
       difficulty: diff,
-      questionType: "coding",
+      questionType: isDsaEligible ? "coding" : "technical",
       companies: companies,
       externalUrl: link || undefined,
       acceptanceRate: cleanText(row[accIdx]) || undefined,
       expectedConcepts: topic.split(",").map((t) => t.trim()).filter(Boolean),
-      tags: ["LeetCode", "DSA", diff.toLowerCase()],
+      tags: isDsaEligible
+        ? ["LeetCode", "DSA", diff.toLowerCase()]
+        : ["LeetCode", domain.domain, diff.toLowerCase()],
       targetLevel: diff === "Hard" ? "Senior / Staff" : diff === "Medium" ? "Mid / Senior" : "All Levels",
       source: {
         name: "LeetCode DSA Curated Questions",
@@ -450,9 +482,11 @@ function loadFaangSystemDesign() {
 }
 
 function loadCuratedBehavioralSTAR() {
-  const filePath = path.join(RAW_DIR, "hr", "behavioral_star_questions.json");
+  const curatedPath = path.join(CURATED_DIR, "behavioral_star_questions.json");
+  const legacyRawPath = path.join(RAW_DIR, "hr", "behavioral_star_questions.json");
+  const filePath = fs.existsSync(curatedPath) ? curatedPath : legacyRawPath;
   if (!fs.existsSync(filePath)) {
-    console.warn(`[WARN] File not found: ${filePath}`);
+    console.warn(`[WARN] File not found: ${curatedPath}`);
     return [];
   }
 

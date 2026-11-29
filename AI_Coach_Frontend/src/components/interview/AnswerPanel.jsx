@@ -12,6 +12,7 @@ export default function AnswerPanel({
   isRecording = false,
   isPaused = false,
   micError = null,
+  audioMetrics = null,
 
   onStartRecording,
   onRestartRecording,
@@ -74,6 +75,7 @@ export default function AnswerPanel({
             finalText={finalTranscript}
             interimText={interimTranscript}
             micError={micError}
+            audioMetrics={audioMetrics}
             onStart={onStartRecording}
             onRestart={onRestartRecording}
             onPause={onPauseRecording}
@@ -84,7 +86,7 @@ export default function AnswerPanel({
           <TextAnswer
             value={currentAnswer}
             onChange={handleTextChange}
-            aiAnalyzing={Boolean(currentAnswer && currentAnswer.length > 20)}
+            aiAnalyzing={Boolean(isSubmitting)}
           />
         )}
       </div>

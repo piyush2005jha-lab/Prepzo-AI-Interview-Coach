@@ -123,9 +123,9 @@ export default function HeroSection({ onStartSession, onExplore }) {
                   <Grid size={14} />
                 </div>
                 <div className="prepzo-mockup-title-block">
-                  <h3 className="prepzo-mockup-title">
+                  <h2 className="prepzo-mockup-title">
                     System Design Mock Session
-                  </h3>
+                  </h2>
                   <div className="prepzo-mockup-meta-pills">
                     <span className="prepzo-meta-pill">Technical Round</span>
                     <span className="prepzo-meta-pill prepzo-meta-pill--gold">

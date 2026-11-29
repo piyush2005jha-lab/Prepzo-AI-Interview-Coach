@@ -1,3 +1,4 @@
+import { lazy, Suspense, useEffect, useRef, useState } from "react";
 import {
   TrendingUp,
   Award,
@@ -7,14 +8,8 @@ import {
   AlertCircle,
   Calendar,
 } from "lucide-react";
-import {
-  AreaChart,
-  Area,
-  XAxis,
-  YAxis,
-  Tooltip,
-  ResponsiveContainer,
-} from "recharts";
+
+const LandingTrajectoryChart = lazy(() => import("./LandingTrajectoryChart.jsx"));
 
 const performanceTrendData = [
   { session: "Sess 1", score: 62 },
@@ -44,6 +39,29 @@ const mockHistorySample = [
 ];
 
 export default function AnalyticsSection() {
+  const chartSlotRef = useRef(null);
+  const [shouldLoadChart, setShouldLoadChart] = useState(false);
+
+  useEffect(() => {
+    const el = chartSlotRef.current;
+    if (!el || shouldLoadChart) return;
+    if (typeof IntersectionObserver === "undefined") {
+      setShouldLoadChart(true);
+      return;
+    }
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setShouldLoadChart(true);
+          observer.disconnect();
+        }
+      },
+      { rootMargin: "200px 0px" }
+    );
+    observer.observe(el);
+    return () => observer.disconnect();
+  }, [shouldLoadChart]);
+
   return (
     <section id="analytics" className="prepzo-analytics-section">
       <div className="prepzo-analytics-container">
@@ -91,55 +109,24 @@ export default function AnalyticsSection() {
             <div className="prepzo-analytics-chart-card">
               <div className="prepzo-chart-card-header">
                 <div>
-                  <h4 className="prepzo-chart-title">10-Session Performance Trajectory</h4>
+                  <h3 className="prepzo-chart-title">10-Session Performance Trajectory</h3>
                   <p className="prepzo-chart-subtitle">Rubric-evaluated score progression</p>
                 </div>
                 <span className="prepzo-chart-tag">Trend: +29 pts</span>
               </div>
 
-              <div className="prepzo-recharts-container">
-                <ResponsiveContainer width="100%" height={210}>
-                  <AreaChart data={performanceTrendData} margin={{ top: 10, right: 10, left: -20, bottom: 0 }}>
-                    <defs>
-                      <linearGradient id="goldAreaGrad" x1="0" y1="0" x2="0" y2="1">
-                        <stop offset="5%" stopColor="#ECC876" stopOpacity={0.35} />
-                        <stop offset="95%" stopColor="#C9A24B" stopOpacity={0.0} />
-                      </linearGradient>
-                    </defs>
-                    <XAxis
-                      dataKey="session"
-                      stroke="#5E5A53"
-                      fontSize={11}
-                      tickLine={false}
-                      axisLine={{ stroke: "#26262A" }}
-                    />
-                    <YAxis
-                      domain={[50, 100]}
-                      stroke="#5E5A53"
-                      fontSize={11}
-                      tickLine={false}
-                      axisLine={{ stroke: "#26262A" }}
-                    />
-                    <Tooltip
-                      contentStyle={{
-                        background: "#141416",
-                        border: "1px solid rgba(201, 162, 75, 0.4)",
-                        borderRadius: "8px",
-                        color: "#FFFFFF",
-                        fontSize: "12px",
-                      }}
-                      itemStyle={{ color: "#ECC876" }}
-                    />
-                    <Area
-                      type="monotone"
-                      dataKey="score"
-                      stroke="#ECC876"
-                      strokeWidth={2.5}
-                      fillOpacity={1}
-                      fill="url(#goldAreaGrad)"
-                    />
-                  </AreaChart>
-                </ResponsiveContainer>
+              <div
+                ref={chartSlotRef}
+                className="prepzo-recharts-container"
+                style={{ minHeight: 210 }}
+              >
+                {shouldLoadChart ? (
+                  <Suspense fallback={<div style={{ height: 210 }} aria-hidden="true" />}>
+                    <LandingTrajectoryChart data={performanceTrendData} />
+                  </Suspense>
+                ) : (
+                  <div style={{ height: 210 }} aria-hidden="true" />
+                )}
               </div>
             </div>
           </div>
@@ -148,7 +135,7 @@ export default function AnalyticsSection() {
           <div className="prepzo-analytics-mid-grid">
             {/* SKILL-WISE BARS */}
             <div className="prepzo-skill-bars-card">
-              <h4 className="prepzo-mid-card-title">Skill-Wise Proficiency Index</h4>
+              <h3 className="prepzo-mid-card-title">Skill-Wise Proficiency Index</h3>
               <p className="prepzo-mid-card-subtitle">Aggregated multi-topic competency benchmarks</p>
 
               <div className="prepzo-skill-list">
@@ -171,7 +158,7 @@ export default function AnalyticsSection() {
 
             {/* STRENGTHS & FOCUS AREAS */}
             <div className="prepzo-strengths-card">
-              <h4 className="prepzo-mid-card-title">Strengths & High-Priority Focus</h4>
+              <h3 className="prepzo-mid-card-title">Strengths & High-Priority Focus</h3>
               <p className="prepzo-mid-card-subtitle">AI synthesis of recurring patterns</p>
 
               <div className="prepzo-feedback-blocks">
@@ -206,7 +193,7 @@ export default function AnalyticsSection() {
             <div className="prepzo-history-header">
               <div className="prepzo-history-title-group">
                 <Calendar size={16} className="prepzo-icon-gold" />
-                <h4 className="prepzo-history-title">Recent Mock Interview Records</h4>
+                <h3 className="prepzo-history-title">Recent Mock Interview Records</h3>
               </div>
               <span className="prepzo-history-badge">Sample Practice History</span>
             </div>

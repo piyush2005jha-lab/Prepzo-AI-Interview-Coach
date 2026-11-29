@@ -1,9 +1,9 @@
-import { useState } from "react";
+import { lazy, Suspense, useState } from "react";
 import ReactMarkdown from "react-markdown";
 import remarkGfm from "remark-gfm";
-import { Prism as SyntaxHighlighter } from "react-syntax-highlighter";
-import { atomOneDark } from "react-syntax-highlighter/dist/esm/styles/hljs";
 import { Copy, Check, RotateCcw, Sparkles, TrendingUp } from "lucide-react";
+
+const CodeHighlighter = lazy(() => import("./CodeHighlighter.jsx"));
 
 function CodeBlock({ inline, className, children }) {
   const match = /language-(\w+)/.exec(className || "");
@@ -31,18 +31,23 @@ function CodeBlock({ inline, className, children }) {
         </button>
       </div>
 
-      <SyntaxHighlighter
-        language={match?.[1]}
-        style={atomOneDark}
-        customStyle={{
-          margin: 0,
-          background: "#0d0d0d",
-          fontSize: "0.8rem",
-          padding: "0.9rem",
-        }}
+      <Suspense
+        fallback={
+          <pre
+            style={{
+              margin: 0,
+              background: "#0d0d0d",
+              fontSize: "0.8rem",
+              padding: "0.9rem",
+              overflowX: "auto",
+            }}
+          >
+            <code>{code}</code>
+          </pre>
+        }
       >
-        {code}
-      </SyntaxHighlighter>
+        <CodeHighlighter language={match?.[1]} code={code} />
+      </Suspense>
     </div>
   );
 }

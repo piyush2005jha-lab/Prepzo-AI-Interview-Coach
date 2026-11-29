@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useState } from "react";
+import { lazy, Suspense, useCallback, useEffect, useState } from "react";
 import { Link } from "react-router-dom";
 import { apiRequest } from "../../services/api";
 
@@ -14,7 +14,8 @@ import HeatMap from "../../components/dashboard/HeatMap";
 import ResumeCard from "../../components/dashboard/ResumeCard";
 import WeeklyChart from "../../components/dashboard/WeeklyChart";
 import InterviewCards from "../../components/dashboard/InterviewCards";
-import ChatWidget from "../../components/AI/ChatWidget";
+
+const ChatWidget = lazy(() => import("../../components/AI/ChatWidget"));
 
 export default function Dashboard() {
   const [summary, setSummary] = useState(null);
@@ -164,7 +165,9 @@ export default function Dashboard() {
       </main>
 
       {/* Floating AI Copilot */}
-      <ChatWidget userName={user?.name || "Candidate"} />
+      <Suspense fallback={null}>
+        <ChatWidget userName={user?.name || "Candidate"} />
+      </Suspense>
     </>
   );
 }

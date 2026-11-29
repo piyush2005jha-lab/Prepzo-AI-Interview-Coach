@@ -15,6 +15,11 @@ function getGoogleClient() {
 }
 const normalizeEmail = (email = "") => String(email).trim().toLowerCase();
 const isValidEmail = (email) => /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email);
+const getPrimaryFrontendUrl = () =>
+  (process.env.FRONTEND_URL || "http://localhost:5173")
+    .split(",")[0]
+    .trim()
+    .replace(/\/+$/, "");
 
 function createSessionToken(user) {
   return jwt.sign({ userId: user._id }, process.env.JWT_SECRET, { expiresIn: "7d" });
@@ -162,7 +167,7 @@ export const googleLogin = async (req, res) => {
 export const googleRedirect = (req, res) => {
   const clientId = process.env.GOOGLE_CLIENT_ID;
   const clientSecret = process.env.GOOGLE_CLIENT_SECRET;
-  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+  const frontendUrl = getPrimaryFrontendUrl();
   if (!clientId || clientId.includes("your_google_oauth")) {
     return res.redirect(
       `${frontendUrl}/login?error=${encodeURIComponent(
@@ -189,7 +194,7 @@ export const googleRedirect = (req, res) => {
 };
 
 export const googleCallback = async (req, res) => {
-  const frontendUrl = (process.env.FRONTEND_URL || "http://localhost:5173").replace(/\/+$/, "");
+  const frontendUrl = getPrimaryFrontendUrl();
   try {
     const code = req.query.code;
     if (!code) {

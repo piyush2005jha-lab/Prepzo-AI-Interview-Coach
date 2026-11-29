@@ -1,0 +1,326 @@
+[
+  {
+    "id": "HR-STAR-001",
+    "pillar": "Tell me about yourself",
+    "question": "Walk me through your background and what led you to apply for this role.",
+    "difficulty": "Easy",
+    "targetLevel": "All Levels",
+    "expectedConcepts": ["elevator pitch", "career trajectory", "relevant technical impact", "future alignment", "present-past-future structure"],
+    "starCriteria": {
+      "situation": "Overview of current role, core focus, and tech stack or domain expertise.",
+      "task": "Highlight key milestone responsibilities, pivotal transitions, and reasons for growing into modern engineering challenges.",
+      "action": "Summarize major technical contributions, engineering ownership, and architectural problems solved.",
+      "result": "Connect past achievements directly to what excites you about this specific opportunity and team."
+    },
+    "sampleAnswer": "Over the past 4 years as a full-stack engineer, I have specialized in building high-throughput microservices and responsive web applications using Node.js, React, and cloud architectures. In my last role at TechCorp, I led the migration of a legacy monolithic billing system to an event-driven architecture with Kafka and PostgreSQL, which reduced invoice generation latency by 65% and handled $10M+ in monthly transactions. I'm deeply passionate about system reliability and developer productivity, which is why I was drawn to your team's mission to build scalable developer tooling.",
+    "evaluationGuideline": "Candidate should keep response under 2-3 minutes, follow a structured Present-Past-Future narrative, emphasize tangible business/technical impact, and avoid reciting their resume line by line.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-002",
+    "pillar": "Tell me about yourself",
+    "question": "How has your engineering journey shaped your technical philosophy and approach to software development?",
+    "difficulty": "Medium",
+    "targetLevel": "Mid / Senior",
+    "expectedConcepts": ["technical philosophy", "maintainability", "continuous learning", "code quality", "engineering values"],
+    "starCriteria": {
+      "situation": "Initial perspective on software development during early career versus lessons learned from production scale.",
+      "task": "Recognizing that maintainability, observability, and team velocity matter as much as raw speed of shipping.",
+      "action": "Adopted rigorous automated testing, clear documentation, and simple resilient architectures over overly clever code.",
+      "result": "Dramatically lower defect leakage, smoother onboarding for new engineers, and sustainable codebases."
+    },
+    "sampleAnswer": "Early in my career, I focused primarily on shipping features as quickly as possible. However, after maintaining a high-traffic production service with significant technical debt, I learned that readable, testable code and thorough observability are non-negotiable. I now approach engineering with an emphasis on simplicity, defensive coding, and comprehensive end-to-end telemetry.",
+    "evaluationGuideline": "Looks for maturity, appreciation for operational readiness, test discipline, and self-awareness beyond purely writing syntactically correct code.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-003",
+    "pillar": "Strengths and weaknesses",
+    "question": "What is your greatest technical strength, and what is one area you are actively working to improve?",
+    "difficulty": "Medium",
+    "targetLevel": "All Levels",
+    "expectedConcepts": ["self-awareness", "proactive learning", "actionable weakness", "deliberate practice", "real vulnerability"],
+    "starCriteria": {
+      "situation": "A realistic assessment of where you excel and where you encountered a legitimate skill or habit gap.",
+      "task": "Choosing a real developmental area rather than a disguised strength (avoid 'I work too hard').",
+      "action": "Concrete steps taken to address the weakness (reading, course work, asking for feedback, implementing guardrails).",
+      "result": "Observable progress, improved team outcomes, and ongoing growth mindset."
+    },
+    "sampleAnswer": "My greatest technical strength is deep root-cause debugging and performance optimization under pressure. For example, I diagnosed a subtle connection leak in our MongoDB pooling configuration that was causing intermittent 504 gateway timeouts under peak load. An area I am actively improving is delegating earlier in the design phase. I used to build proof-of-concepts end-to-end myself before soliciting reviews. Recently, I started writing lightweight Request for Comments (RFC) docs before writing any code, allowing my peers to critique the design and divide ownership earlier.",
+    "evaluationGuideline": "Strength should be backed by a specific technical example. Weakness must be authentic with clear, active steps taken to remediate it.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-004",
+    "pillar": "Strengths and weaknesses",
+    "question": "Can you give an example of critical feedback you received from a peer or manager and how you incorporated it?",
+    "difficulty": "Hard",
+    "targetLevel": "Mid / Senior",
+    "expectedConcepts": ["receptiveness to feedback", "emotional intelligence", "growth mindset", "behavioral change"],
+    "starCriteria": {
+      "situation": "A performance review or code review where constructive, challenging feedback was delivered.",
+      "task": "Processing the critique objectively without becoming defensive.",
+      "action": "Setting up recurring 1-on-1 check-ins, creating checklists, or modifying communication style.",
+      "result": "Demonstrated improvement recognized by peers, resulting in stronger collaboration."
+    },
+    "sampleAnswer": "During a retrospective, a senior staff engineer noted that my pull request descriptions lacked business context, making it hard for teammates outside my immediate feature pod to understand the 'why' behind architectural choices. Rather than feeling defensive, I created a standardized PR template for our repository with sections for Context, Technical Approach, Screenshots/Logs, and Rollback Plans. Within two months, PR review turnaround time dropped by 30% across our entire pod.",
+    "evaluationGuideline": "Look for non-defensiveness, accountability, and systematic remedies that improve both the individual and team.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-005",
+    "pillar": "Teamwork",
+    "question": "Tell me about a time you collaborated with cross-functional stakeholders (e.g. Product, Design, QA) to deliver a high-stakes project.",
+    "difficulty": "Medium",
+    "targetLevel": "Mid / Senior",
+    "expectedConcepts": ["cross-functional collaboration", "trade-off management", "communication", "stakeholder alignment"],
+    "starCriteria": {
+      "situation": "A project with competing priorities between engineering, product deadlines, and design fidelity.",
+      "task": "Aligning different departments around a realistic milestone without sacrificing quality.",
+      "action": "Organized weekly syncs, established clear acceptance criteria, and negotiated phase-one scope reductions.",
+      "result": "Shipped on schedule with zero high-severity launch bugs, satisfying both UX and stability goals."
+    },
+    "sampleAnswer": "We were launching a real-time dashboard ahead of an annual client conference. Product wanted complex dynamic filtering, Design wanted intricate glassmorphic animations, and Engineering was concerned about mobile load times on poor network connections. I organized a cross-functional workshop where we walked through user personas. We agreed to ship core asynchronous filtering in v1 while deferring heavy animations to v2 behind an opt-in toggle. This delivered 90% of user value on time, achieved sub-800ms load times, and strengthened trust between our product and engineering teams.",
+    "evaluationGuideline": "Candidate should emphasize empathy for other roles, diplomatic negotiation of trade-offs, and clear communication.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-006",
+    "pillar": "Teamwork",
+    "question": "Describe a scenario where a teammate was struggling to meet a deadline. What did you do to help?",
+    "difficulty": "Easy",
+    "targetLevel": "All Levels",
+    "expectedConcepts": ["empathy", "pair programming", "unblocking peers", "team cohesion"],
+    "starCriteria": {
+      "situation": "A colleague was falling behind on critical path deliverables due to unfamiliarity with a framework or personal blocker.",
+      "task": "Supporting the teammate without micromanaging or taking over their tasks entirely.",
+      "action": "Offered pair programming sessions, helped isolate stubborn test bugs, and absorbed minor non-blocking tasks.",
+      "result": "The sprint completed successfully and the colleague gained confidence to maintain that module independently."
+    },
+    "sampleAnswer": "During a sprint release, a junior engineer was blocked implementing OAuth2 token refresh logic and was hesitating to ask for help out of fear of looking inadequate. In our daily standup, I noticed the ticket had not moved for two days. I reached out privately, offering a 45-minute pairing session. We traced the issue to an improper expiry calculation in the JWT middleware. Instead of fixing it for them, I guided them through debugging the payload in Chrome DevTools. They committed the fix that afternoon and thanked me for creating a safe environment to learn.",
+    "evaluationGuideline": "Demonstrates psychological safety, willingness to invest in others, and mentorship rather than simply rewriting someone's code.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-007",
+    "pillar": "Leadership",
+    "question": "Tell me about a time you demonstrated technical leadership or drove an engineering initiative without formal authority.",
+    "difficulty": "Hard",
+    "targetLevel": "Mid / Senior / Lead",
+    "expectedConcepts": ["influence without authority", "RFC process", "consensus building", "initiative", "data-driven justification"],
+    "starCriteria": {
+      "situation": "An unaddressed technical inefficiency or legacy liability that slowed down engineering teams.",
+      "task": "Taking the initiative to champion a modern solution despite not having a managerial or team lead title.",
+      "action": "Drafted an RFC proposal, benchmarked performance gains with a small prototype, and presented findings to principal architects.",
+      "result": "The team adopted the RFC, reducing CI build times by 40% and saving $15,000/year in cloud runner costs."
+    },
+    "sampleAnswer": "Our end-to-end Cypress test suite was taking 48 minutes per PR run, which was causing flaky test failures and developer frustration. Although I was a mid-level engineer, I researched test containerization and parallel sharding on GitHub Actions. Over a hackathon, I built a prototype demonstrating an 11-minute run with matrix builds. I wrote an internal proposal detailing the exact setup and potential developer productivity gains. The engineering manager approved the rollout, and I led the migration across 4 micro-frontend repositories.",
+    "evaluationGuideline": "Evaluates proactive drive, persuasive ability backed by evidence, and persistence in elevating team-wide engineering standards.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-008",
+    "pillar": "Leadership",
+    "question": "How do you mentor junior engineers and help them grow into independent problem solvers?",
+    "difficulty": "Medium",
+    "targetLevel": "Senior / Lead",
+    "expectedConcepts": ["mentorship", "Socratic method", "code review as coaching", "delegation"],
+    "starCriteria": {
+      "situation": "Onboarding or supporting an early-career engineer struggling with ambiguous problems.",
+      "task": "Fostering autonomy rather than spoon-feeding answers.",
+      "action": "Used Socratic questioning during code reviews, recommended foundational reading, and assigned gradually increasing scope.",
+      "result": "The engineer graduated to owning full epic tickets and now leads customer integration sprints."
+    },
+    "sampleAnswer": "When mentoring junior developers, I avoid simply dictating solutions. Instead, I ask guiding questions like 'What failure modes might occur if the database drops this connection?' or 'How would this perform if the payload grew tenfold?' I also encourage them to write short design spikes before coding. Over 6 months, a junior mentee progressed from needing daily check-ins to independently designing and delivering our webhook delivery service with 99.9% uptime.",
+    "evaluationGuideline": "Shows structured coaching approach, patience, and commitment to building long-term talent.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-009",
+    "pillar": "Conflict resolution",
+    "question": "Describe a situation where you had a strong disagreement with an engineering colleague or architect regarding a technical decision. How did you resolve it?",
+    "difficulty": "Hard",
+    "targetLevel": "Mid / Senior",
+    "expectedConcepts": ["disagree and commit", "objective benchmarking", "focus on customer outcome", "depersonalizing conflict"],
+    "starCriteria": {
+      "situation": "A architectural impasse regarding data storage, framework selection, or schema design.",
+      "task": "Preventing deadlock without damaging the working relationship.",
+      "action": "Depersonalized the debate by creating objective evaluation criteria (latency, developer ergonomics, maintenance overhead, cost). Conducted a time-boxed benchmark spike.",
+      "result": "Agreed on the winning approach based on concrete data, and fully supported execution with zero lingering resentment."
+    },
+    "sampleAnswer": "Our team was debating whether to use MongoDB or PostgreSQL for an incoming audit logging service. A senior engineer advocated for MongoDB for its flexible schema, whereas I favored PostgreSQL with JSONB columns for strict ACID compliance and relational joining with existing user accounts. To resolve the stalemate, I proposed a 2-day benchmark testing 10,000 concurrent write events, indexing overhead, and query complexity. The benchmark revealed that PostgreSQL met all throughput targets while guaranteeing transactional integrity. We mutually agreed to proceed with PostgreSQL, and our colleague praised the objective approach in our sprint retrospective.",
+    "evaluationGuideline": "Candidate should never blame the colleague; must demonstrate data-driven mediation and 'disagree and commit' maturity.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-010",
+    "pillar": "Conflict resolution",
+    "question": "Have you ever had to push back on a feature request or deadline from Product or Management? How did you handle the conversation?",
+    "difficulty": "Hard",
+    "targetLevel": "Mid / Senior",
+    "expectedConcepts": ["assertive communication", "technical debt risk", "alternative options", "business impact"],
+    "starCriteria": {
+      "situation": "Product asked for a critical security feature to be rushed to meet an arbitrary marketing deadline.",
+      "task": "Protecting user security and compliance without simply saying an unhelpful 'no'.",
+      "action": "Presented the risk profile clearly in business terms (regulatory fines, breach risk) and offered two viable options: phased release or adding external contractors.",
+      "result": "Product accepted the phased release, maintaining security compliance without missing key client commitments."
+    },
+    "sampleAnswer": "Product wanted to bypass multi-factor authentication (MFA) enforcement for enterprise users to meet a launch date promised to a key client. As the lead backend engineer, I knew shipping unauthenticated endpoints violated our SOC2 compliance and exposed tenant data. Rather than just saying 'no', I scheduled a meeting with the Product Manager. I explained the regulatory liability in plain terms and proposed an alternative: launching the core product to the client with IP whitelisting as an interim safeguard, while we finished MFA over the next two weeks. Product agreed, and the client felt secure knowing we didn't cut corners.",
+    "evaluationGuideline": "Looks for constructive compromise, understanding of business constraints, and fearless commitment to safety and ethics.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-011",
+    "pillar": "Failure and learning",
+    "question": "Tell me about a time you caused or were involved in a serious production outage or mistake. What happened and what did you learn?",
+    "difficulty": "Hard",
+    "targetLevel": "All Levels",
+    "expectedConcepts": ["blameless post-mortem", "ownership of mistake", "root-cause analysis", "systemic prevention"],
+    "starCriteria": {
+      "situation": "A deployment or configuration change triggered downtime, data corruption, or service degradation.",
+      "task": "Remediating the incident swiftly, communicating transparently, and preventing recurrence.",
+      "action": "Executed rollback protocol, updated status page, and led a blameless post-mortem with 5-Whys root cause analysis.",
+      "result": "Added automated migration verification in CI/CD, canary deployments, and automated rollback triggers."
+    },
+    "sampleAnswer": "Early in my career, I pushed a database migration script that added a column with a non-null default value on an active table with 15 million rows. The migration locked the table in PostgreSQL, causing API request timeouts for 12 minutes. I immediately notified our incident commander, helped execute a quick rollback, and verified system health. In the post-mortem, I owned the mistake completely. We identified that our staging database lacked representative volume. As a systemic fix, I added a linter rule in our CI pipeline to detect blocking table locks and wrote runbooks for asynchronous column additions using concurrent indexes. We haven't had a migration lock outage since.",
+    "evaluationGuideline": "Candidate must take authentic accountability without throwing colleagues or tools under the bus. Crucial to highlight systemic prevention.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-012",
+    "pillar": "Failure and learning",
+    "question": "Describe a project that did not achieve its intended business results. How did you process that outcome?",
+    "difficulty": "Medium",
+    "targetLevel": "Mid / Senior",
+    "expectedConcepts": ["business agility", "fail fast", "pivot", "resilience", "extracting value from failure"],
+    "starCriteria": {
+      "situation": "Engineered a feature or internal tool that experienced low user adoption or shifting market conditions.",
+      "task": "Evaluating why the outcome fell short of expectations despite clean code execution.",
+      "action": "Gathered qualitative user telemetry, conducted user feedback interviews, and identified mismatch between assumption and user need.",
+      "result": "Sunset the feature gracefully, repurposed the core caching components for another service, and instituted user discovery spikes prior to future builds."
+    },
+    "sampleAnswer": "We spent three months building a comprehensive customizable reporting tool for enterprise dashboard users. Post-launch, analytics showed only 4% of active users ever customized a report; most simply wanted a daily email summary. While the architecture was spotless, we had built what we assumed users wanted rather than validating the core workflow. We pivoted by extracting the report generation pipeline into an automated daily digest emailer, which saw an 82% open rate. The big lesson was the importance of shipping minimal prototypes and testing hypotheses with customers before committing months of engineering.",
+    "evaluationGuideline": "Demonstrates focus on real user value rather than falling in love with code. Shows humility and strategic business awareness.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-013",
+    "pillar": "Ownership",
+    "question": "Can you give an example of a time when something was not technically your job, but you stepped in to ensure it succeeded?",
+    "difficulty": "Medium",
+    "targetLevel": "All Levels",
+    "expectedConcepts": ["extreme ownership", "stepping up in ambiguity", "closing gaps", "accountability"],
+    "starCriteria": {
+      "situation": "A critical task fell between organizational silos (e.g. between DevOps, Product, and Frontend) and risked falling through the cracks.",
+      "task": "Recognizing that the customer or project outcome mattered more than rigid job boundaries.",
+      "action": "Stepped up to coordinate, wrote missing scripts or documentation, and bridged the team gap.",
+      "result": "The project met its target date and the company instituted clearer handoff definitions."
+    },
+    "sampleAnswer": "During the launch of our mobile app, the dedicated DevOps engineer was unexpectedly out on medical leave right as we needed App Store deployment certificates and Fastlane automated build pipelines configured. Although my official title was Frontend Engineer, I spent the weekend diving into iOS code signing and Fastlane documentation. I configured the CI runner secrets and created a repeatable bash pipeline. We submitted the build on Monday morning without missing the promised client launch window. When the DevOps engineer returned, I handed over full documentation so the pipeline was permanently integrated.",
+    "evaluationGuideline": "Highlights proactive initiative, organizational stewardship, and resourcefulness under ambiguity.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-014",
+    "pillar": "Ownership",
+    "question": "Tell me about a time you identified a silent bug or risk in production before anyone reported it.",
+    "difficulty": "Hard",
+    "targetLevel": "Mid / Senior",
+    "expectedConcepts": ["proactive monitoring", "observability", "attention to detail", "continuous improvement"],
+    "starCriteria": {
+      "situation": "While reviewing system logs or metrics during an unrelated task, you spotted an abnormal trend.",
+      "task": "Investigating the anomaly even though no alarms were triggering.",
+      "action": "Traced the root cause, reproduced the edge case in a test environment, and deployed a targeted patch.",
+      "result": "Prevented data inconsistency that would have affected hundreds of customer accounts at month-end."
+    },
+    "sampleAnswer": "While reviewing Grafana dashboards during routine on-call duty, I noticed a steady 1% increase in Redis memory usage that never plateaued after nightly cache flush cycles. Even though alerts weren't firing, I recognized the signature of an unbounded key leak. I ran a key-space analysis in our staging replica and discovered that an external OAuth callback handler was creating unique session keys without an expiration TTL. Left unchecked, the Redis cluster would have experienced an out-of-memory crash within two weeks during Black Friday sales. I pushed a fix adding explicit TTLs and added a Prometheus alert for memory growth velocity.",
+    "evaluationGuideline": "Shows true technical diligence, operational excellence, and instinct to fix issues before they escalate.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-015",
+    "pillar": "Situational questions",
+    "question": "How do you prioritize your work when everything on your plate is marked 'urgent' with competing deadlines?",
+    "difficulty": "Medium",
+    "targetLevel": "All Levels",
+    "expectedConcepts": ["Eisenhower matrix", "impact vs effort", "stakeholder communication", "managing expectations"],
+    "starCriteria": {
+      "situation": "Multiple stakeholders submit urgent requests simultaneously during a sprint release.",
+      "task": "Evaluating actual business impact rather than reacting to whoever shouts the loudest.",
+      "action": "Categorized tasks by revenue impact and customer urgency. Communicated transparently with managers about trade-offs and capacity limits.",
+      "result": "Critical blockers resolved first, non-critical items rescheduled with consensus, avoiding burnout and missed deadlines."
+    },
+    "sampleAnswer": "When multiple tasks are marked urgent, I first evaluate them across two axes: blast radius and business criticality. For instance, an active payment gateway glitch affecting live checkout takes immediate precedence over an executive's internal dashboard feature request. I then sync with my engineering manager to present the trade-off: 'We can deliver task A today and task B by Thursday, or do both poorly and risk stability.' Transparent communication and explicit alignment protect the team from context-switching fatigue while ensuring business priorities are met.",
+    "evaluationGuideline": "Candidate should avoid claiming they just 'work 80 hours to finish everything'; look for disciplined prioritization and proactive communication.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-016",
+    "pillar": "Situational questions",
+    "question": "What would you do if you were assigned a task using a technology or codebase you have never worked with before?",
+    "difficulty": "Easy",
+    "targetLevel": "All Levels",
+    "expectedConcepts": ["learning agility", "resourcefulness", "documentation", "asking targeted questions"],
+    "starCriteria": {
+      "situation": "Assigned to integrate or debug a system built in an unfamiliar language or tool (e.g. Go, Rust, or Kubernetes operators).",
+      "task": "Becoming productive quickly without stalling project timelines.",
+      "action": "Read official docs, reviewed existing repository patterns, built a small sandbox prototype, and asked senior engineers targeted 15-minute questions.",
+      "result": "Delivered the integration on schedule and contributed documentation to smooth the path for future team members."
+    },
+    "sampleAnswer": "When tasked with building our first Golang microservice despite primarily having a Node.js background, I started by studying the existing idiomatic Go code in our company's platform repositories. I built a small CLI prototype to understand goroutines and channels, read the official Go concurrency guidelines, and prepared a focused list of architectural questions for a senior Go engineer on another team. Within one week, I was comfortably writing production services that passed all concurrency and race condition tests.",
+    "evaluationGuideline": "Tests adaptability, intellectual curiosity, and balanced self-reliance with knowing when to seek help.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-017",
+    "pillar": "Company motivation",
+    "question": "Why do you want to work at our company specifically, and how does this role fit your career goals?",
+    "difficulty": "Medium",
+    "targetLevel": "All Levels",
+    "expectedConcepts": ["company research", "product alignment", "cultural fit", "career trajectory", "genuine enthusiasm"],
+    "starCriteria": {
+      "situation": "Articulating clear rationale for choosing this company rather than sending generic applications.",
+      "task": "Connecting company product challenges to personal technical passions.",
+      "action": "Researched company engineering blogs, open source contributions, recent product launches, and business model.",
+      "result": "Presented a compelling alignment between the team's roadmap and the candidate's skills and trajectory."
+    },
+    "sampleAnswer": "I've been following your engineering blog posts on your transition to a distributed multi-region architecture. What excites me most about Prepzo is how you're using real-time AI feedback and comprehensive evaluation rubrics to democratize technical interview preparation for candidates globally. My background in low-latency systems and AI integrations directly aligns with your current scaling challenges. I want to work somewhere where my code directly empowers thousands of aspiring engineers to reach their potential.",
+    "evaluationGuideline": "Candidate should demonstrate specific knowledge of the product, engineering challenges, or company mission, rather than giving canned answers that could apply to any tech company.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  },
+  {
+    "id": "HR-STAR-018",
+    "pillar": "Company motivation",
+    "question": "What kind of engineering team culture enables you to do your best work?",
+    "difficulty": "Easy",
+    "targetLevel": "All Levels",
+    "expectedConcepts": ["psychological safety", "blameless culture", "high standards", "collaboration", "autonomy"],
+    "starCriteria": {
+      "situation": "Reflecting on work environments where you thrived versus those with high friction.",
+      "task": "Articulating values that foster technical excellence and personal motivation.",
+      "action": "Prioritizing environments with psychological safety, open code reviews, blameless post-mortems, and customer empathy.",
+      "result": "Sustainable high output, healthy feedback loops, and long-term commitment."
+    },
+    "sampleAnswer": "I thrive in an environment characterized by high psychological safety and high engineering standards. I love teams where engineers can candidly challenge ideas and suggest improvements without ego, where post-mortems are focused on system fixes rather than pointing fingers, and where there is genuine excitement for learning new paradigms. When there is mutual trust and clear business context, I do my most creative and impactful work.",
+    "evaluationGuideline": "Assess alignment with healthy team dynamics, maturity, and collaborative spirit.",
+    "isCurated": true,
+    "source": "Prepzo Curated Behavioral Question Bank (STAR Methodology)"
+  }
+]

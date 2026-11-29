@@ -1,11 +1,20 @@
-
 import dns from "node:dns";
 import process from "node:process";
+
+// Configure DNS resolution to prioritize IPv4 over IPv6.
+// In Node.js 18+ and OpenSSL 3.x on Windows, dual-stack resolution race conditions
+// can corrupt TLS handshake state against MongoDB Atlas shards (causing SSL alert 80).
+try {
+  dns.setDefaultResultOrder("ipv4first");
+} catch (e) {
+  // Gracefully fallback if runtime doesn't support setDefaultResultOrder
+}
 import express from "express";
 import cors from "cors";
 import dotenv from "dotenv";
 
 import connectDB from "./config/db.js";
+import { buildCorsConfig } from "./config/cors.js";
 import healthRoutes from "./routes/health.routes.js";
 import authRoutes from "./routes/auth.routes.js";
 import userRoutes from "./routes/user.routes.js";
@@ -18,19 +27,28 @@ import achievementRoutes from "./routes/achievement.routes.js";
 import resourceRoutes from "./routes/resource.routes.js";
 import settingsRoutes from "./routes/settings.routes.js";
 import questionBankRoutes from "./routes/questionBank.routes.js";
+import resumeRoutes from "./routes/resume.routes.js";
 import errorMiddleware from "./middleware/error.middleware.js";
+import { recoverStaleEvaluationJobs } from "./services/evaluation/evaluationQueue.service.js";
 
 dotenv.config();
 
-// Preserve the DNS workaround used by the existing project.
-// Override DNS_SERVERS in .env only if you need different DNS servers.
-const dnsServers = (process.env.DNS_SERVERS || "8.8.8.8,8.8.4.4")
-  .split(",")
-  .map((server) => server.trim())
-  .filter(Boolean);
+// Only override DNS servers if explicitly provided in environment.
+// Never default to external public DNS (e.g. 8.8.8.8) which is blocked on many institutional/firewalled networks.
+if (process.env.DNS_SERVERS && process.env.DNS_SERVERS.trim()) {
+  const customDnsServers = process.env.DNS_SERVERS
+    .split(",")
+    .map((server) => server.trim())
+    .filter(Boolean);
 
-if (dnsServers.length > 0) {
-  dns.setServers(dnsServers);
+  if (customDnsServers.length > 0) {
+    try {
+      dns.setServers(customDnsServers);
+      console.log(`Configured custom DNS servers: ${customDnsServers.join(", ")}`);
+    } catch (dnsErr) {
+      console.warn("Failed to set custom DNS servers:", dnsErr.message);
+    }
+  }
 }
 
 const app = express();
@@ -51,32 +69,22 @@ if (missingEnvironment.length > 0) {
   process.exit(1);
 }
 
-// Configure allowed frontend origins.
-// Multiple origins can be separated by commas in FRONTEND_URL.
-const allowedOrigins = (
-  process.env.FRONTEND_URL || "http://localhost:5173"
-)
-  .split(",")
-  .map((origin) => origin.trim())
-  .filter(Boolean);
+// Configure environment-driven CORS policy with explicit origin validation.
+const { allowedOrigins, corsOptions, allowLocalhostInDev, vercelProject } =
+  buildCorsConfig(process.env);
 
 app.disable("x-powered-by");
 
-app.use(
-  cors({
-    origin(origin, callback) {
-      // Requests without Origin are common for server-side health checks.
-      if (!origin || allowedOrigins.includes(origin)) {
-        return callback(null, true);
-      }
+// Baseline security headers for API responses.
+app.use((req, res, next) => {
+  res.setHeader("X-Content-Type-Options", "nosniff");
+  res.setHeader("X-Frame-Options", "DENY");
+  res.setHeader("Referrer-Policy", "strict-origin-when-cross-origin");
+  next();
+});
 
-      return callback(new Error("Origin is not allowed by CORS"));
-    },
-    credentials: true,
-    methods: ["GET", "POST", "PUT", "PATCH", "DELETE", "OPTIONS"],
-    allowedHeaders: ["Content-Type", "Authorization"],
-  })
-);
+app.use(cors(corsOptions));
+app.options("/{*splat}", cors(corsOptions));
 
 // Limit request body sizes to reduce unnecessary resource consumption.
 app.use(express.json({ limit: "1mb" }));
@@ -96,6 +104,7 @@ app.use("/api/achievements", achievementRoutes);
 app.use("/api/resources", resourceRoutes);
 app.use("/api/settings", settingsRoutes);
 app.use("/api/questions", questionBankRoutes);
+app.use("/api/resume", resumeRoutes);
 
 // Return consistent JSON for unknown routes.
 app.use((req, res) => {
@@ -114,11 +123,18 @@ let shutdownStarted = false;
 async function startServer() {
   try {
     await connectDB();
+    recoverStaleEvaluationJobs().catch(() => {});
 
-    server = app.listen(PORT, () => {
+    server = app.listen(PORT, "0.0.0.0", () => {
       console.log(`Prepzo API listening on port ${PORT}`);
       console.log(`Environment: ${NODE_ENV}`);
-      console.log(`Allowed frontend origins: ${allowedOrigins.join(", ")}`);
+      console.log(
+        `Allowed frontend origins: ${
+          allowedOrigins.length > 0 ? allowedOrigins.join(", ") : "(none)"
+        }${allowLocalhostInDev ? " (+ localhost dev ports)" : ""}${
+          vercelProject ? ` (+ Vercel previews for ${vercelProject})` : ""
+        }`
+      );
     });
 
     server.on("error", (error) => {

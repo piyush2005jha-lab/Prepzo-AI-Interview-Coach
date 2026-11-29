@@ -8,7 +8,11 @@
  * 4. HR / Behavioral (Prepzo Curated STAR Bank)
  * 
  * Usage:
- *   node scripts/download-datasets.js [--force]
+ *   node scripts/download-datasets.js [--force] [--include-unverified]
+ *
+ * By default, only datasets with explicitly verified open licenses (MIT / CC-BY-4.0)
+ * are downloaded. Third-party sources whose redistribution or usage permissions
+ * cannot be established are skipped unless --include-unverified is explicitly passed.
  */
 
 import fs from "node:fs";
@@ -28,6 +32,7 @@ const DATASETS = [
     category: "software-engineering",
     author: "Syed M Haris",
     license: "MIT",
+    licenseVerified: true,
     sourceUrl: "https://www.kaggle.com/datasets/syedmharis/software-engineering-interview-questions-dataset",
     apiUrl: "https://www.kaggle.com/api/v1/datasets/download/syedmharis/software-engineering-interview-questions-dataset",
     type: "kaggle-zip",
@@ -39,6 +44,7 @@ const DATASETS = [
     category: "software-engineering",
     author: "CodePrep (codeprep.dev)",
     license: "CC-BY-4.0",
+    licenseVerified: true,
     sourceUrl: "https://github.com/codeprepdev/codeprep-questions",
     gitUrl: "https://github.com/codeprepdev/codeprep-questions.git",
     type: "git-extract",
@@ -51,6 +57,7 @@ const DATASETS = [
     category: "dsa",
     author: "CrakCode Hub (crakcode.in)",
     license: "Open / Educational",
+    licenseVerified: false,
     sourceUrl: "https://github.com/crakcode-hub/dsa-leetcode-questions",
     gitUrl: "https://github.com/crakcode-hub/dsa-leetcode-questions.git",
     type: "git-extract",
@@ -63,6 +70,7 @@ const DATASETS = [
     category: "mcq",
     author: "Rudra Kumar Gupta",
     license: "MIT",
+    licenseVerified: true,
     sourceUrl: "https://www.kaggle.com/datasets/rudrakumargupta/prepmaster-placement-and-interview-quiz-questions",
     apiUrl: "https://www.kaggle.com/api/v1/datasets/download/rudrakumargupta/prepmaster-placement-and-interview-quiz-questions",
     type: "kaggle-zip",
@@ -74,6 +82,7 @@ const DATASETS = [
     category: "system-design",
     author: "TechReign (leakcode.dev)",
     license: "Open Dataset / Attribution",
+    licenseVerified: false,
     sourceUrl: "https://github.com/techreign/faang-interview-patterns-2026",
     gitUrl: "https://github.com/techreign/faang-interview-patterns-2026.git",
     type: "git-extract-all",
@@ -177,9 +186,11 @@ async function downloadGitDataset(item, force = false) {
 
 async function run() {
   const force = process.argv.includes("--force");
+  const includeUnverified = process.argv.includes("--include-unverified");
   console.log("=== PREPZO DATASET DOWNLOADER ===");
   console.log(`Target directory: ${RAW_DIR}`);
-  console.log(`Force re-download: ${force}\n`);
+  console.log(`Force re-download: ${force}`);
+  console.log(`Include unverified-license sources: ${includeUnverified}\n`);
 
   await ensureDir(RAW_DIR);
   await ensureDir(path.join(RAW_DIR, "software-engineering"));
@@ -190,6 +201,11 @@ async function run() {
 
   const results = [];
   for (const item of DATASETS) {
+    if (!item.licenseVerified && !includeUnverified) {
+      console.log(`[SKIPPED] ${item.name} (${item.license}) — usage/redistribution permissions unverified; pass --include-unverified to opt in manually.`);
+      results.push({ item, res: { success: true, skipped: true } });
+      continue;
+    }
     let res;
     if (item.type === "kaggle-zip") {
       res = await downloadKaggleDataset(item, force);
@@ -201,7 +217,11 @@ async function run() {
 
   console.log("\n=== SUMMARY ===");
   for (const r of results) {
-    const status = r.res.success ? (r.res.cached ? "OK (Cached)" : "OK (Downloaded)") : (r.res.authRequired ? "AUTH REQUIRED" : "FAILED");
+    const status = r.res.skipped
+      ? "SKIPPED (Unverified License)"
+      : r.res.success
+        ? (r.res.cached ? "OK (Cached)" : "OK (Downloaded)")
+        : (r.res.authRequired ? "AUTH REQUIRED" : "FAILED");
     console.log(`- [${status}] ${r.item.name} (${r.item.license})`);
   }
 }

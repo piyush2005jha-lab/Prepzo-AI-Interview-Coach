@@ -1,4 +1,4 @@
-import { createContext, useContext, useEffect, useState, useCallback } from "react";
+import { createContext, useContext, useEffect, useState, useCallback, useMemo } from "react";
 import { apiRequest } from "../services/api";
 
 const ThemeContext = createContext(null);
@@ -153,17 +153,20 @@ export function ThemeProvider({ children }) {
     }
   }, []);
 
+  const contextValue = useMemo(
+    () => ({
+      themeMode,
+      resolvedTheme,
+      accent,
+      setThemeMode,
+      setAccent,
+      syncAppearanceFromServer,
+    }),
+    [themeMode, resolvedTheme, accent, setThemeMode, setAccent, syncAppearanceFromServer]
+  );
+
   return (
-    <ThemeContext.Provider
-      value={{
-        themeMode,
-        resolvedTheme,
-        accent,
-        setThemeMode,
-        setAccent,
-        syncAppearanceFromServer,
-      }}
-    >
+    <ThemeContext.Provider value={contextValue}>
       {children}
     </ThemeContext.Provider>
   );

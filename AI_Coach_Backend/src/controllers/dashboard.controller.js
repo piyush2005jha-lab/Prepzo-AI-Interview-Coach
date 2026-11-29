@@ -34,8 +34,8 @@ function formatMinutes(totalMinutes = 0) {
 function calculateStreaks(interviews, now = new Date(), tzOffsetMinutes = 0) {
   const activeDaysSet = new Set(
     interviews
-      .filter((item) => item.completedAt)
-      .map((item) => dayKey(item.completedAt, tzOffsetMinutes))
+      .filter((item) => item.completedAt || item.createdAt)
+      .map((item) => dayKey(item.completedAt || item.createdAt, tzOffsetMinutes))
   );
 
   const localNow = getLocalDate(now, tzOffsetMinutes);
@@ -109,9 +109,10 @@ function buildHeatmap14Days(interviews, now = new Date(), tzOffsetMinutes = 0) {
       date.getUTCDate()
     ).padStart(2, "0")}`;
 
-    const daySessions = interviews.filter(
-      (item) => item.completedAt && dayKey(item.completedAt, tzOffsetMinutes) === key
-    );
+    const daySessions = interviews.filter((item) => {
+      const sessionDate = item.completedAt || item.createdAt;
+      return sessionDate && dayKey(sessionDate, tzOffsetMinutes) === key;
+    });
 
     const count = daySessions.length;
     const scores = daySessions.map((s) => Number(s.score) || 0);
@@ -171,9 +172,10 @@ function buildWeeklyProgress(interviews, now = new Date(), tzOffsetMinutes = 0) 
       date.getUTCDate()
     ).padStart(2, "0")}`;
 
-    const daySessions = interviews.filter(
-      (item) => item.completedAt && dayKey(item.completedAt, tzOffsetMinutes) === key
-    );
+    const daySessions = interviews.filter((item) => {
+      const sessionDate = item.completedAt || item.createdAt;
+      return sessionDate && dayKey(sessionDate, tzOffsetMinutes) === key;
+    });
 
     const count = daySessions.length;
     totalSessions += count;
@@ -460,6 +462,8 @@ export const getDashboardSummary = async (req, res, next) => {
 
     // Dynamic suggested questions count
     const suggestedQuestionsCount = Math.max(6, 14 - (allInterviews.length % 5));
+    const allTopicsList = allInterviews.flatMap((i) => i.topics || []).filter(Boolean);
+    const topTopics = [...new Set(allTopicsList)].slice(0, 3);
 
     return res.status(200).json({
       success: true,
@@ -492,6 +496,7 @@ export const getDashboardSummary = async (req, res, next) => {
         longestStreak,
         readinessIndex,
         suggestedQuestionsCount,
+        topTopics,
       },
       heatmap,
       weeklyChart: weeklyChartData,

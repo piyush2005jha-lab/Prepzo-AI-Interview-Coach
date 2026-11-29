@@ -1,0 +1,35 @@
+{
+  "ci": {
+    "collect": {
+      "url": [
+        "http://localhost:4173/",
+        "http://localhost:4173/login",
+        "http://localhost:4173/dashboard",
+        "http://localhost:4173/analytics",
+        "http://localhost:4173/interview/setup",
+        "http://localhost:4173/mock-history",
+        "http://localhost:4173/ai-insights",
+        "http://localhost:4173/resources",
+        "http://localhost:4173/achievements",
+        "http://localhost:4173/settings"
+      ],
+      "numberOfRuns": 3,
+      "puppeteerScript": "./scripts/lhci-auth.cjs",
+      "puppeteerLaunchOptions": {
+        "args": [
+          "--headless=new",
+          "--no-sandbox",
+          "--disable-gpu"
+        ]
+      },
+      "settings": {
+        "preset": "desktop",
+        "disableStorageReset": true
+      }
+    },
+    "upload": {
+      "target": "filesystem",
+      "outputDir": "./lighthouse-reports-auth"
+    }
+  }
+}

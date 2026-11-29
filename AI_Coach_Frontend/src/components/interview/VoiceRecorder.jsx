@@ -26,6 +26,7 @@ export default function VoiceRecorder({
   finalText = "",
   interimText = "",
   micError = null,
+  audioMetrics = null,
   onStart,
   onRestart,
   onPause,
@@ -98,6 +99,49 @@ export default function VoiceRecorder({
 
       {/* Timer */}
       <div className="iv-rec-timer">{formatTime(seconds)}</div>
+
+      {/* Live Acoustic Telemetry Strip */}
+      {audioMetrics?.isMeasured && (
+        <div
+          style={{
+            display: "flex",
+            alignItems: "center",
+            justifyContent: "center",
+            flexWrap: "wrap",
+            gap: "10px",
+            fontSize: "12px",
+            color: "rgba(255, 255, 255, 0.7)",
+            background: "rgba(200, 155, 60, 0.08)",
+            border: "1px solid rgba(200, 155, 60, 0.22)",
+            borderRadius: "20px",
+            padding: "4px 14px",
+            margin: "8px auto",
+            maxWidth: "92%",
+          }}
+        >
+          <span style={{ color: "#F0D78C", fontWeight: 600 }}>
+            ⚡ {audioMetrics.wpm || 0} WPM
+            <span style={{ fontSize: "11px", opacity: 0.8, marginLeft: "4px" }}>
+              {audioMetrics.wpm >= 120 && audioMetrics.wpm <= 165
+                ? "(Optimal)"
+                : audioMetrics.wpm > 165
+                ? "(Fast)"
+                : "(Slow)"}
+            </span>
+          </span>
+          <span style={{ opacity: 0.4 }}>•</span>
+          <span>⏸ {audioMetrics.pauseCount || 0} Pauses</span>
+          <span style={{ opacity: 0.4 }}>•</span>
+          <span>
+            💬 {audioMetrics.fillerWordCount || 0} Fillers
+            {audioMetrics.fillerWords?.length > 0 && (
+              <span style={{ color: "rgba(255,255,255,0.45)", marginLeft: "4px" }}>
+                ({audioMetrics.fillerWords.slice(0, 2).join(", ")})
+              </span>
+            )}
+          </span>
+        </div>
+      )}
 
       {/* Controls */}
       <div className="iv-voice-controls">

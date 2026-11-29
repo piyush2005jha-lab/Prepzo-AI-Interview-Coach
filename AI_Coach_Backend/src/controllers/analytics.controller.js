@@ -2,7 +2,10 @@
 import mongoose from "mongoose";
 import Interview from "../models/Interview.js";
 import { generateAIResponse } from "../services/ai/providers.js";
-import { buildCompletedInterviewsFilter } from "../services/canonicalInterview.service.js";
+import {
+  buildCompletedInterviewsFilter,
+  reconcileLegacyCompletedInterviews,
+} from "../services/canonicalInterview.service.js";
 
 const getUserId = (req) => {
   const id = req.user?.userId;
@@ -18,6 +21,8 @@ export const getOverview = async (req, res, next) => {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ success: false, message: "Authentication required." });
 
+    await reconcileLegacyCompletedInterviews(userId);
+
     const pipeline = [
       { $match: buildCompletedInterviewsFilter(userId) },
       {
@@ -26,19 +31,22 @@ export const getOverview = async (req, res, next) => {
           totalInterviews: { $sum: 1 },
           avgScore: { $avg: "$score" },
           bestScore: { $max: "$score" },
-          totalDuration: { $sum: "$durationMinutes" },
+          totalDuration: { $sum: { $ifNull: ["$durationMinutes", 0] } },
         },
       },
     ];
     const [agg] = await Interview.aggregate(pipeline);
     if (!agg) {
-      return res.status(200).json({ success: true, data: { totalInterviews: 0, avgScore: null, bestScore: null, totalDuration: 0 } });
+      return res.status(200).json({
+        success: true,
+        data: { totalInterviews: 0, avgScore: null, bestScore: null, totalDuration: 0 },
+      });
     }
     const overview = {
       totalInterviews: agg.totalInterviews,
-      avgScore: Math.round(agg.avgScore),
-      bestScore: agg.bestScore,
-      totalDuration: agg.totalDuration,
+      avgScore: agg.avgScore != null ? Math.round(agg.avgScore) : null,
+      bestScore: agg.bestScore != null ? Math.round(agg.bestScore) : null,
+      totalDuration: agg.totalDuration || 0,
     };
     return res.status(200).json({ success: true, data: overview });
   } catch (err) {
@@ -55,26 +63,70 @@ export const getPerformanceTrends = async (req, res, next) => {
   try {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ success: false, message: "Authentication required." });
-    const days = Number(req.query.days) || 30;
+
+    await reconcileLegacyCompletedInterviews(userId);
+
+    const rawDays = Number(req.query.days);
+    const days = Number.isFinite(rawDays) && rawDays > 0 ? Math.min(365, Math.max(1, Math.floor(rawDays))) : 30;
     const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
     const baseFilter = buildCompletedInterviewsFilter(userId);
     const interviews = await Interview.find({
       ...baseFilter,
-      completedAt: { ...baseFilter.completedAt, $gte: since },
+      $or: [
+        { completedAt: { $gte: since } },
+        { createdAt: { $gte: since } },
+      ],
     })
-      .sort({ completedAt: 1 })
+      .sort({ completedAt: 1, createdAt: 1 })
       .select("score evaluation")
       .lean();
 
-    const scoreTrend = interviews.map((i) => i.score ?? 0);
-    const peerTrend = interviews.map((i) => {
-      // Use overallScore from evaluation if present, otherwise fallback to score.
-      if (i.evaluation && typeof i.evaluation.overallScore === "number") return i.evaluation.overallScore;
-      return i.score ?? 0;
-    });
+    const scoreTrend = interviews.map((i) => (typeof i.score === "number" ? i.score : 0));
 
-    return res.status(200).json({ success: true, data: { scoreTrend, peerTrend } });
+    // Calculate genuine peer cohort average across other users within the window
+    let peerTrend = null;
+    let peerBenchmarkAvg = null;
+    let peerStatus = "Not Available";
+
+    try {
+      const peerAgg = await Interview.aggregate([
+        {
+          $match: {
+            userId: { $ne: new mongoose.Types.ObjectId(userId) },
+            status: "completed",
+            score: { $ne: null, $gte: 0, $lte: 100 },
+            completedAt: { $gte: since },
+          },
+        },
+        {
+          $group: {
+            _id: null,
+            avgScore: { $avg: "$score" },
+            distinctUsers: { $addToSet: "$userId" },
+            totalCount: { $sum: 1 },
+          },
+        },
+      ]);
+
+      if (peerAgg.length > 0 && peerAgg[0].distinctUsers.length >= 3) {
+        peerBenchmarkAvg = Math.round(peerAgg[0].avgScore);
+        peerStatus = "Measured";
+        peerTrend = interviews.map(() => peerBenchmarkAvg);
+      }
+    } catch (_peerErr) {
+      // Return null peerTrend if aggregation fails or insufficient users
+    }
+
+    return res.status(200).json({
+      success: true,
+      data: {
+        scoreTrend,
+        peerTrend,
+        peerBenchmarkAvg,
+        peerStatus,
+      },
+    });
   } catch (err) {
     next(err);
   }
@@ -89,21 +141,33 @@ export const getTrackPerformance = async (req, res, next) => {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ success: false, message: "Authentication required." });
 
+    await reconcileLegacyCompletedInterviews(userId);
+
     const pipeline = [
       { $match: buildCompletedInterviewsFilter(userId) },
       {
         $group: {
-          _id: "$role", // assume role == track name
+          _id: { $ifNull: ["$track", "$role"] },
           avgScore: { $avg: "$score" },
           count: { $sum: 1 },
         },
       },
-      { $project: { track: "$_id", avgScore: { $round: ["$avgScore", 0] }, count: 1, _id: 0 } },
+      {
+        $project: {
+          track: "$_id",
+          avgScore: { $round: [{ $ifNull: ["$avgScore", 0] }, 0] },
+          count: 1,
+          _id: 0,
+        },
+      },
       { $sort: { avgScore: -1 } },
     ];
     const results = await Interview.aggregate(pipeline);
 
-    const skillBreakdown = results.map((r) => ({ name: r.track, score: r.avgScore }));
+    const skillBreakdown = results.map((r) => ({
+      name: r.track || "General",
+      score: r.avgScore,
+    }));
     return res.status(200).json({ success: true, data: skillBreakdown });
   } catch (err) {
     next(err);
@@ -118,17 +182,21 @@ export const getRecentSessions = async (req, res, next) => {
   try {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ success: false, message: "Authentication required." });
+
+    await reconcileLegacyCompletedInterviews(userId);
+
     const sessions = await Interview.find(buildCompletedInterviewsFilter(userId))
-      .sort({ completedAt: -1 })
+      .sort({ completedAt: -1, createdAt: -1 })
       .limit(5)
-      .select("title role score durationMinutes completedAt")
+      .select("title role track score durationMinutes completedAt createdAt")
       .lean();
+
     const formatted = sessions.map((i) => ({
-      session: i.title,
-      track: i.role,
-      date: i.completedAt.toISOString(),
-      duration: `${i.durationMinutes} min`,
-      score: i.score,
+      session: i.title || "Mock Interview",
+      track: i.track || i.role || "Software",
+      date: (i.completedAt || i.createdAt || new Date()).toISOString(),
+      duration: `${i.durationMinutes || 1} min`,
+      score: i.score ?? 0,
     }));
     return res.status(200).json({ success: true, data: formatted });
   } catch (err) {
@@ -145,21 +213,29 @@ export const getQuestionTypes = async (req, res, next) => {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ success: false, message: "Authentication required." });
 
+    await reconcileLegacyCompletedInterviews(userId);
+
     const pipeline = [
       { $match: buildCompletedInterviewsFilter(userId) },
       { $unwind: "$questions" },
       {
         $group: {
-          _id: "$questions.questionType", // assume questionType field exists, fallback to "technical"
+          _id: { $ifNull: ["$questions.questionType", "technical"] },
           attempts: { $sum: 1 },
-          totalScore: { $sum: "$questions.score" },
+          totalScore: { $sum: { $ifNull: ["$questions.score", "$score", 0] } },
         },
       },
       {
         $project: {
           type: "$_id",
           attempts: 1,
-          avgScore: { $cond: [{ $eq: ["$attempts", 0] }, 0, { $round: [{ $divide: ["$totalScore", "$attempts"] }, 0] }] },
+          avgScore: {
+            $cond: [
+              { $eq: ["$attempts", 0] },
+              0,
+              { $round: [{ $divide: ["$totalScore", "$attempts"] }, 0] },
+            ],
+          },
           _id: 0,
         },
       },
@@ -167,7 +243,11 @@ export const getQuestionTypes = async (req, res, next) => {
       { $limit: 10 },
     ];
     const results = await Interview.aggregate(pipeline);
-    const top = results.map((r, idx) => ({ number: String(idx + 1).padStart(2, "0"), title: r.type ?? "Technical", meta: `${r.attempts} sessions · avg ${r.avgScore}%` }));
+    const top = results.map((r, idx) => ({
+      number: String(idx + 1).padStart(2, "0"),
+      title: r.type ? r.type.charAt(0).toUpperCase() + r.type.slice(1) : "Technical",
+      meta: `${r.attempts} questions · avg ${r.avgScore}%`,
+    }));
     return res.status(200).json({ success: true, data: top });
   } catch (err) {
     next(err);
@@ -183,9 +263,24 @@ export const getStrengthsWeaknesses = async (req, res, next) => {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ success: false, message: "Authentication required." });
 
+    await reconcileLegacyCompletedInterviews(userId);
+
     const pipeline = [
-      { $match: { ...buildCompletedInterviewsFilter(userId), "evaluation.strengths": { $exists: true } } },
-      { $project: { strengths: "$evaluation.strengths", improvements: "$evaluation.improvements" } },
+      {
+        $match: {
+          ...buildCompletedInterviewsFilter(userId),
+          $or: [
+            { "evaluation.strengths": { $exists: true, $ne: [] } },
+            { "evaluation.improvements": { $exists: true, $ne: [] } },
+          ],
+        },
+      },
+      {
+        $project: {
+          strengths: "$evaluation.strengths",
+          improvements: "$evaluation.improvements",
+        },
+      },
       { $unwind: { path: "$strengths", preserveNullAndEmptyArrays: true } },
       { $unwind: { path: "$improvements", preserveNullAndEmptyArrays: true } },
       {
@@ -207,81 +302,97 @@ export const getStrengthsWeaknesses = async (req, res, next) => {
 
 /**
  * GET /api/analytics/insights
- * Generates AI‑powered insights based on recent interview history.
+ * Generates AI-powered insights based on recent interview history.
  */
 export const getInsights = async (req, res, next) => {
   try {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ success: false, message: "Authentication required." });
 
+    await reconcileLegacyCompletedInterviews(userId);
+
     const recent = await Interview.find(buildCompletedInterviewsFilter(userId))
-      .sort({ completedAt: -1 })
+      .sort({ completedAt: -1, createdAt: -1 })
       .limit(10)
       .lean();
     if (!recent.length) return res.status(200).json({ success: true, data: [] });
 
     const prompt = `
-You are Prepzo Copilot. Using the following interview records, produce 3‑5 concise AI insights.
-Each insight must be a JSON object with fields: type (green/yellow/red), title, description.
+You are Prepzo Copilot. Using the following completed interview records, produce 3 concise performance insights.
+Return ONLY a valid JSON array of objects with fields: type ("green" | "yellow" | "red"), title, description.
 Do not fabricate data; only reference actual scores and trends.
 
 Records:
 ${recent
-      .map(
-        (i) => `- ${i.role} on ${i.completedAt.toISOString().split("T")[0]}: score ${i.score}`
-      )
-      .join("\n")}
-`; // end prompt
+  .map(
+    (i) => `- ${i.track || i.role} on ${(i.completedAt || i.createdAt).toISOString().split("T")[0]}: score ${i.score}`
+  )
+  .join("\n")}
+`;
 
-    const aiResult = await generateAIResponse({
-      providerId: "openai",
-      modelId: "gpt-4o-mini",
-      messages: [{ role: "user", content: prompt }],
-    });
-    let insights = [];
     try {
-      insights = JSON.parse(aiResult.content);
-    } catch (e) {
-      console.warn("Failed to parse AI insights JSON", e);
+      const aiResult = await generateAIResponse({
+        providerId: "gemini",
+        modelId: process.env.GEMINI_MODEL || "gemini-3-flash-preview",
+        systemInstruction: "You are Prepzo Copilot. Respond with JSON array only.",
+        messages: [{ role: "user", content: prompt }],
+        responseFormat: "json",
+      });
+      let insights = [];
+      try {
+        const text = String(aiResult.content || "")
+          .replace(/```json/g, "")
+          .replace(/```/g, "")
+          .trim();
+        insights = JSON.parse(text);
+      } catch (e) {
+        console.warn("Failed to parse AI insights JSON", e);
+      }
+      return res.status(200).json({ success: true, data: Array.isArray(insights) ? insights : [] });
+    } catch (err) {
+      console.warn("AI insights generation error:", err.message);
+      return res.status(200).json({ success: true, data: [] });
     }
-    return res.status(200).json({ success: true, data: insights });
   } catch (err) {
-    console.error("Insights error", err);
-    // Return empty list on failure to avoid UI fabrications.
-    return res.status(200).json({ success: true, data: [] });
+    next(err);
   }
 };
 
 /**
  * GET /api/analytics/recommended-mock
- * Determines a recommended mock interview based on the lowest‑scoring track.
+ * Determines a recommended mock interview based on the lowest-scoring track.
  */
 export const getRecommendedMock = async (req, res, next) => {
   try {
     const userId = getUserId(req);
     if (!userId) return res.status(401).json({ success: false, message: "Authentication required." });
 
-    // Compute average score per track for completed interviews.
+    await reconcileLegacyCompletedInterviews(userId);
+
     const pipeline = [
       { $match: buildCompletedInterviewsFilter(userId) },
       {
         $group: {
-          _id: "$role",
+          _id: { $ifNull: ["$track", "$role"] },
           avgScore: { $avg: "$score" },
           attempts: { $sum: 1 },
         },
       },
-      { $sort: { avgScore: 1 } }, // lowest first
+      { $sort: { avgScore: 1 } },
       { $limit: 1 },
     ];
     const [worst] = await Interview.aggregate(pipeline);
-    if (!worst) {
-      // No history – return a generic beginner recommendation.
-      return res.status(200).json({ success: true, data: { track: "DSA", difficulty: "Beginner" } });
+    if (!worst || !worst._id) {
+      return res.status(200).json({
+        success: true,
+        data: { track: "Software Engineering", difficulty: "Beginner" },
+      });
     }
-    // Define difficulty heuristics based on attempts.
     const difficulty = worst.attempts >= 5 ? "Medium" : "Beginner";
-    return res.status(200).json({ success: true, data: { track: worst._id, difficulty } });
+    return res.status(200).json({
+      success: true,
+      data: { track: worst._id, difficulty },
+    });
   } catch (err) {
     next(err);
   }

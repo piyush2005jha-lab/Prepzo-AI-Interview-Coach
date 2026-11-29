@@ -88,7 +88,7 @@ export function useCameraVision() {
           delegate: "GPU",
         },
         runningMode: "VIDEO",
-        numFaces: 1,
+        numFaces: 2,
         outputFacialTransformationMatrixes: true,
       });
       faceLandmarkerRef.current = fl;
@@ -141,12 +141,15 @@ export function useCameraVision() {
     let rawPosture = 0;
     let rawConfidence = 0;
     let hasFace = false;
+    let hasMultipleFaces = false;
 
     // Run MediaPipe detection if available
     if (faceLandmarkerRef.current) {
       try {
         const faceResults = faceLandmarkerRef.current.detectForVideo(video, now);
-        const landmarks = faceResults?.faceLandmarks?.[0];
+        const faceList = faceResults?.faceLandmarks || [];
+        const landmarks = faceList[0];
+        hasMultipleFaces = faceList.length > 1;
 
         if (landmarks && landmarks.length >= 468) {
           hasFace = true;
@@ -309,6 +312,13 @@ export function useCameraVision() {
 
     // Generate dynamic feedback lines
     const newFeedback = [];
+    if (hasMultipleFaces) {
+      newFeedback.push({
+        type: "warn",
+        text: "Multiple faces detected. Ensure only candidate is in camera view.",
+      });
+    }
+
     if (!hasFace) {
       newFeedback.push({
         type: "warn",

@@ -437,19 +437,34 @@ export default function InterviewSetupModal({
                 <div className="iv-config-label">
                   <Database size={15} /> Number of Questions
                 </div>
-                <div className="iv-config-pills">
-                  {QUESTION_COUNTS.map((n) => (
+                {category === "DSA / Coding" ? (
+                  <div className="iv-config-pills">
                     <button
-                      key={n}
                       type="button"
-                      className={`iv-pill-btn ${count === n ? "active" : ""}`}
-                      onClick={() => setCount(n)}
-                      aria-pressed={count === n}
+                      className="iv-pill-btn active"
+                      style={{ cursor: "default", borderColor: "var(--iv-gold, #C89B3C)" }}
                     >
-                      {n} Questions (~{n * 5}m)
+                      1 Coding Problem (~30-45m)
                     </button>
-                  ))}
-                </div>
+                    <span style={{ fontSize: "12px", color: "var(--iv-gold, #C89B3C)", marginLeft: "8px", alignSelf: "center" }}>
+                      * Automatically assigned at random from 1,446 DSA Question Bank
+                    </span>
+                  </div>
+                ) : (
+                  <div className="iv-config-pills">
+                    {QUESTION_COUNTS.map((n) => (
+                      <button
+                        key={n}
+                        type="button"
+                        className={`iv-pill-btn ${count === n ? "active" : ""}`}
+                        onClick={() => setCount(n)}
+                        aria-pressed={count === n}
+                      >
+                        {n} Questions (~{n * 5}m)
+                      </button>
+                    ))}
+                  </div>
+                )}
               </div>
 
               {/* Difficulty */}

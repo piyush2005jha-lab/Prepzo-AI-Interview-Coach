@@ -6,17 +6,26 @@
   "scripts": {
     "dev": "vite",
     "build": "vite build",
-    "preview": "vite preview"
+    "preview": "vite preview",
+    "test:unit": "node --test tests/*.test.mjs",
+    "test:coverage": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=../reports/coverage/frontend/lcov.info tests/*.test.mjs",
+    "audit:preflight": "node scripts/lhci-auth-preflight.mjs",
+    "audit:register-test-user": "node scripts/register-lhci-test-user.mjs",
+    "audit:performance": "node scripts/run-optimized-audit.mjs ./lighthouserc.json ./lighthouse-reports-optimized",
+    "audit:auth": "node scripts/run-optimized-audit.mjs ./lighthouserc.auth.json ./lighthouse-reports-auth",
+    "audit:verify": "node scripts/verify-audit.mjs ./lighthouse-reports-optimized",
+    "audit:verify:auth": "node scripts/verify-audit.mjs ./lighthouse-reports-auth",
+    "audit:summary": "node scripts/audit-summary.mjs ./lighthouse-reports-optimized",
+    "audit:summary:auth": "node scripts/audit-summary.mjs ./lighthouse-reports-auth",
+    "audit:summary:baseline": "node scripts/audit-summary.mjs ./lighthouse-reports-baseline"
   },
   "dependencies": {
     "@mediapipe/tasks-vision": "^1.2.0",
-    "axios": "^1.8.4",
-    "clsx": "^2.1.1",
+    "@monaco-editor/react": "^4.7.0",
     "framer-motion": "^11.18.2",
     "lucide-react": "^0.468.0",
     "react": "^18.3.1",
     "react-dom": "^18.3.1",
-    "react-hot-toast": "^2.5.2",
     "react-markdown": "^10.1.0",
     "react-router-dom": "^6.30.4",
     "react-syntax-highlighter": "^16.1.1",
@@ -24,6 +33,7 @@
     "remark-gfm": "^4.0.1"
   },
   "devDependencies": {
+    "@lhci/cli": "^0.16.1",
     "@vitejs/plugin-react": "^4.3.1",
     "vite": "^5.3.1"
   }

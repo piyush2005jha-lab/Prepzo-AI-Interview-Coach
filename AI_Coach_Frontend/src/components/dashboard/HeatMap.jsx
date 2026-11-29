@@ -130,9 +130,12 @@ export default function Heatmap({ heatmapData, stats }) {
       </div>
 
       <div className="heat-legend">
-        <span>Arrays / graphs</span>
-        <span>DP</span>
-        <span>System design</span>
+        {(stats?.topTopics && stats.topTopics.length > 0
+          ? stats.topTopics
+          : ["System Design", "Algorithms", "Architecture"]
+        ).map((topicName) => (
+          <span key={topicName}>{topicName}</span>
+        ))}
       </div>
     </div>
   );

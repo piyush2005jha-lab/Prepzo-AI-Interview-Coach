@@ -1,8 +1,4 @@
-/* ===========================
-   GOOGLE FONTS
-=========================== */
-
-@import url("https://fonts.googleapis.com/css2?family=DM+Mono:wght@400;500&family=Inter:wght@400;500;600;700&family=Playfair+Display:wght@500;600&display=swap");
+/* Fonts are consolidated and loaded non-blocking in index.html */
 @import "./styles/variables.css";
 @import "./styles/theme.css";
 

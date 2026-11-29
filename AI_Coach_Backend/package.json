@@ -8,7 +8,19 @@
     "start": "node src/server.js",
     "dev": "nodemon src/server.js",
     "download:datasets": "node scripts/download-datasets.js",
-    "import:questions": "node scripts/import-question-bank.js"
+    "import:questions": "node scripts/import-question-bank.js",
+    "validate:dataset": "node scripts/validate-and-repair-dataset.mjs --ci-check",
+    "repair:dataset": "node scripts/validate-and-repair-dataset.mjs",
+    "test:unit": "node --test tests/*.test.mjs",
+    "test:coverage": "node --test --experimental-test-coverage --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=../reports/coverage/backend/lcov.info tests/*.test.mjs",
+    "test:security": "node test-security-regression.mjs",
+    "test:api": "node ../tests/postman/run-newman.mjs",
+    "test:api:summary": "node ../tests/postman/api-summary.mjs",
+    "test:load:smoke": "node ../tests/jmeter/run-jmeter.mjs smoke",
+    "test:load:10": "node ../tests/jmeter/run-jmeter.mjs load10",
+    "test:load:25": "node ../tests/jmeter/run-jmeter.mjs load25",
+    "test:load:50": "node ../tests/jmeter/run-jmeter.mjs load50",
+    "test:load:100": "node ../tests/jmeter/run-jmeter.mjs load100"
   },
   "keywords": [],
   "author": "",
@@ -21,10 +33,15 @@
     "express": "^5.2.1",
     "google-auth-library": "^9.15.1",
     "jsonwebtoken": "^9.0.3",
+    "mammoth": "^1.13.0",
     "mongoose": "^9.9.4",
-    "nodemailer": "^6.10.1"
+    "multer": "^2.5.0",
+    "nodemailer": "^6.10.1",
+    "pdf-parse": "^2.4.5",
+    "pdfkit": "^0.20.2"
   },
   "devDependencies": {
+    "newman": "^6.2.3",
     "nodemon": "^3.1.14"
   }
 }

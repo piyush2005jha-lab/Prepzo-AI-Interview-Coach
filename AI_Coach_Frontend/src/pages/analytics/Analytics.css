@@ -1904,3 +1904,16 @@ body,
 
   font-size: 22px !important;
 }
+
+/* Layout stability reservations to minimize CLS during async data hydration */
+.analytics-top-cards {
+  min-height: 120px;
+}
+
+.copilot-section {
+  min-height: 150px;
+}
+
+.analytics-grid > * {
+  min-height: 220px;
+}

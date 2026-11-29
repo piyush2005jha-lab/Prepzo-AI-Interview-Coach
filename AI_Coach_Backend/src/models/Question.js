@@ -29,6 +29,72 @@ const sourceInfoSchema = new mongoose.Schema(
   { _id: false }
 );
 
+const exampleCaseSchema = new mongoose.Schema(
+  {
+    exampleNumber: { type: Number },
+    inputText: { type: String, trim: true },
+    outputText: { type: String, trim: true },
+    explanation: { type: String, trim: true },
+    images: [{ type: String, trim: true }],
+  },
+  { _id: false }
+);
+
+const testCaseSchema = new mongoose.Schema(
+  {
+    id: { type: String, trim: true },
+    input: { type: String, trim: true },
+    expectedOutput: { type: String, trim: true },
+    isHidden: { type: Boolean, default: false },
+    explanation: { type: String, trim: true },
+  },
+  { _id: false }
+);
+
+const starterCodeSchema = new mongoose.Schema(
+  {
+    java: { type: String },
+    cpp: { type: String },
+    python: { type: String },
+    javascript: { type: String },
+  },
+  { _id: false }
+);
+
+const functionSignatureSchema = new mongoose.Schema(
+  {
+    java: { type: String },
+    cpp: { type: String },
+    python: { type: String },
+    javascript: { type: String },
+  },
+  { _id: false }
+);
+
+const enrichmentMetadataSchema = new mongoose.Schema(
+  {
+    status: {
+      type: String,
+      enum: ["verified", "partially_enriched", "needs_manual_review", "unavailable"],
+      default: "unavailable",
+    },
+    enrichedAt: { type: Date },
+    sources: [
+      {
+        name: { type: String },
+        license: { type: String },
+        url: { type: String },
+      },
+    ],
+    executionVerified: { type: Boolean, default: false },
+    hiddenTestVerified: { type: Boolean, default: false },
+    testCasesCount: { type: Number, default: 0 },
+    hiddenTestCasesCount: { type: Number, default: 0 },
+    validationEvidence: { type: String },
+  },
+  { _id: false }
+);
+
 const questionSchema = new mongoose.Schema(
   {
     // Unique deduplication key: hash or normalized text slug
@@ -167,6 +233,112 @@ const questionSchema = new mongoose.Schema(
       hasOfficialAnswer: { type: Boolean, default: false },
       hasStarRubric: { type: Boolean, default: false },
     },
+
+    // -------------------------------------------------------------------------
+    // Coding / DSA Enrichment Fields
+    // -------------------------------------------------------------------------
+
+    // Problem Statement Markdown / Description
+    description: {
+      type: String,
+      trim: true,
+    },
+
+    // Formal input and output specification
+    inputFormat: {
+      type: String,
+      trim: true,
+    },
+    outputFormat: {
+      type: String,
+      trim: true,
+    },
+
+    // Problem constraints (e.g., ["1 <= nums.length <= 10^5"])
+    constraints: [
+      {
+        type: String,
+        trim: true,
+      },
+    ],
+
+    // Sample examples with inputs, outputs, explanations
+    examples: [exampleCaseSchema],
+
+    // Multi-language starter code templates (Java, C++, Python, JavaScript)
+    starterCode: starterCodeSchema,
+
+    // Function signatures per language
+    functionSignatures: functionSignatureSchema,
+
+    // Public / sample test cases
+    testCases: [testCaseSchema],
+
+    // Hidden evaluation test cases (not exposed to frontend by default)
+    hiddenTestCases: {
+      type: [testCaseSchema],
+      select: false,
+    },
+
+    // Private reference code solutions per language for originality comparison (never exposed publicly)
+    referenceSolutions: {
+      type: starterCodeSchema,
+      select: false,
+    },
+
+    // Evaluation strategy for coding output comparison
+    evaluationStrategy: {
+      type: String,
+      enum: [
+        "exact",
+        "ordered_collection",
+        "unordered_collection",
+        "unordered_outer_ordered_inner",
+        "unordered_nested",
+        "multiset",
+        "float_tolerance",
+        "in_place",
+        "custom_validator",
+      ],
+      default: "exact",
+      index: true,
+    },
+
+    orderInsensitive: {
+      type: Boolean,
+      default: false,
+    },
+
+    // Automated Dataset Validation & Quarantine Status (Phase 9)
+    validationStatus: {
+      type: String,
+      enum: ["validated", "quarantined", "rejected", "pending"],
+      default: "pending",
+      index: true,
+    },
+    verifiedLanguages: [{ type: String, trim: true }],
+    validationIssues: [{ type: String, trim: true }],
+    datasetVersion: {
+      type: String,
+      trim: true,
+      default: "2026.11.29-v2",
+      index: true,
+    },
+    lastValidatedAt: {
+      type: Date,
+      default: null,
+    },
+
+    // Enrichment Lifecycle Status
+    enrichmentStatus: {
+      type: String,
+      enum: ["verified", "partially_enriched", "needs_manual_review", "unavailable"],
+      default: "unavailable",
+      index: true,
+    },
+
+    // Detailed enrichment audit and provenance metadata
+    enrichmentMetadata: enrichmentMetadataSchema,
   },
   {
     timestamps: true,

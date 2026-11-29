@@ -189,6 +189,17 @@ export function getValidScore(interview) {
   if (!interview || typeof interview !== "object") return null;
 
   if (
+    interview.integrityViolation === true ||
+    interview.verdict === "DISQUALIFIED" ||
+    interview.rating === "DISQUALIFIED" ||
+    interview.evaluation?.disqualified === true ||
+    interview.evaluation?.integrityViolation === true ||
+    interview.evaluation?.verdict === "DISQUALIFIED"
+  ) {
+    return 0;
+  }
+
+  if (
     interview.rating === "Pending" &&
     typeof interview.score !== "number" &&
     typeof interview.evaluation?.overallScore !== "number"
@@ -343,6 +354,33 @@ export async function reconcileLegacyCompletedInterviews(userId, rawDocs = null)
   const cleanUserId = normalizeUserId(userId);
   if (!cleanUserId) return 0;
 
+  try {
+    if (
+      mongoose.connection?.readyState === 1 &&
+      typeof Interview.updateMany === "function"
+    ) {
+      // Automatically reconcile evaluated interview sessions that were left in "in_progress"
+      await Interview.updateMany(
+        {
+          userId: new mongoose.Types.ObjectId(cleanUserId),
+          status: { $in: ["in_progress", "In_Progress"] },
+          $or: [
+            { "evaluation.overallScore": { $exists: true, $ne: null } },
+            { "evaluation.summary": { $exists: true, $ne: "" } },
+          ],
+        },
+        {
+          $set: {
+            status: "completed",
+            completedAt: new Date(),
+          },
+        }
+      );
+    }
+  } catch (_err) {
+    // Non-blocking if running against a read-only or mocked test stub
+  }
+
   const docs = Array.isArray(rawDocs) ? rawDocs : [];
   const idsNeedingStatusNormalization = docs
     .filter(
@@ -391,6 +429,10 @@ export async function getCanonicalCompletedInterviews(
   const cleanUserId = normalizeUserId(userId);
   if (!cleanUserId) {
     return [];
+  }
+
+  if (reconcile) {
+    await reconcileLegacyCompletedInterviews(cleanUserId);
   }
 
   const filter = buildCompletedInterviewsFilter(cleanUserId);

@@ -3,7 +3,7 @@ export default function TextAnswer({
   placeholder = "Start typing your answer here... structure it as: overview, components, trade-offs.",
   value = "",
   onChange,
-  aiAnalyzing = true,
+  aiAnalyzing = false,
 }) {
   const handleChange = (event) => {
     onChange?.(event.target.value);
